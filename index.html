@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MallNav 3D — Phase 1 Foundation</title>
+<link rel="stylesheet" href="./style.css">
+<script src="./app.js"></script>
+</head>
+<body class="no-select">
+
+<!-- LOADING SCREEN -->
+<div id="loading">
+  <div class="loading-logo">Mall<span>Nav</span></div>
+  <div class="loading-sub">3D Indoor GIS System</div>
+  <div class="loading-bar"><div class="loading-progress" id="load-progress"></div></div>
+  <div class="loading-status" id="load-status">Initializing Three.js...</div>
+</div>
+
+<!-- TOPBAR -->
+<div id="topbar">
+  <div class="logo">🏬 Mall<span>Nav</span></div>
+  <div class="phase-badge">Phase 1 — Foundation</div>
+  <div class="spacer"></div>
+  <div class="stats">
+    Shops: <span id="stat-shops">0</span> &nbsp;|&nbsp;
+    POIs: <span id="stat-pois">0</span> &nbsp;|&nbsp;
+    Floor: <span id="stat-floor">G</span>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+
+  <!-- LEFT PANEL -->
+  <div id="left-panel">
+    <div class="panel-section">
+      <div class="panel-label">Floor Selector</div>
+      <div id="floor-selector">
+        <button class="floor-btn active" data-floor="2" onclick="MallApp.FloorSelector.select(2)">
+          <div class="floor-icon" style="background:rgba(124,92,252,0.15);color:#7c5cfc">F2</div>
+          <span>Floor 2</span>
+          <span class="floor-count" id="fc-2">0</span>
+        </button>
+        <button class="floor-btn" data-floor="1" onclick="MallApp.FloorSelector.select(1)">
+          <div class="floor-icon" style="background:rgba(79,158,255,0.15);color:#4f9eff">F1</div>
+          <span>Floor 1</span>
+          <span class="floor-count" id="fc-1">0</span>
+        </button>
+        <button class="floor-btn" data-floor="0" onclick="MallApp.FloorSelector.select(0)">
+          <div class="floor-icon" style="background:rgba(45,212,191,0.15);color:#2dd4bf">GF</div>
+          <span>Ground Floor</span>
+          <span class="floor-count" id="fc-0">0</span>
+        </button>
+        <button class="floor-btn" data-floor="all" onclick="MallApp.FloorSelector.select('all')">
+          <div class="floor-icon" style="background:rgba(245,197,66,0.15);color:#f5c542">ALL</div>
+          <span>All Floors</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-label">Legend</div>
+      <div class="legend-grid">
+        <div class="legend-item" onclick="MallApp.Legend.filter('retail')">
+          <div class="legend-dot" style="background:#4f9eff"></div>Retail
+          <span class="count" id="lc-retail">0</span>
+        </div>
+        <div class="legend-item" onclick="MallApp.Legend.filter('food')">
+          <div class="legend-dot" style="background:#f5c542"></div>Food & Dining
+          <span class="count" id="lc-food">0</span>
+        </div>
+        <div class="legend-item" onclick="MallApp.Legend.filter('service')">
+          <div class="legend-dot" style="background:#7c5cfc"></div>Services
+          <span class="count" id="lc-service">0</span>
+        </div>
+        <div class="legend-item" onclick="MallApp.Legend.filter('amenity')">
+          <div class="legend-dot" style="background:#2dd4bf"></div>Amenities
+          <span class="count" id="lc-amenity">0</span>
+        </div>
+        <div class="legend-item" onclick="MallApp.Legend.filter('corridor')">
+          <div class="legend-dot" style="background:#444860"></div>Corridors
+          <span class="count" id="lc-corridor">0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-label">Visibility</div>
+      <div class="toggle-list">
+        <div class="toggle-row">Labels <div class="toggle-switch on" id="tog-labels" onclick="MallApp.Visibility.toggle('labels',this)"></div></div>
+        <div class="toggle-row">Corridors <div class="toggle-switch on" id="tog-corridors" onclick="MallApp.Visibility.toggle('corridors',this)"></div></div>
+        <div class="toggle-row">Grid <div class="toggle-switch" id="tog-grid" onclick="MallApp.Visibility.toggle('grid',this)"></div></div>
+        <div class="toggle-row">Wireframe <div class="toggle-switch" id="tog-wire" onclick="MallApp.Visibility.toggle('wireframe',this)"></div></div>
+      </div>
+    </div>
+
+    <div class="panel-label" style="padding:10px 12px 4px">POI Directory</div>
+    <div id="poi-list"></div>
+  </div>
+
+  <!-- CANVAS CONTAINER -->
+  <div id="canvas-container">
+    <canvas id="three-canvas"></canvas>
+
+    <!-- Search -->
+    <div id="search-box">
+      <span id="search-icon">🔍</span>
+      <input id="search-input" type="text" placeholder="Search shops, amenities..." autocomplete="off">
+      <div id="search-results"></div>
+    </div>
+
+    <!-- Bottom controls -->
+    <div id="bottom-controls">
+      <button class="ctrl-btn" onclick="MallApp.Camera.zoomIn()" title="Zoom In">+</button>
+      <button class="ctrl-btn" onclick="MallApp.Camera.zoomOut()" title="Zoom Out">−</button>
+      <div class="ctrl-divider"></div>
+      <button class="ctrl-btn" onclick="MallApp.Camera.resetView()" title="Reset View">⌂</button>
+      <button class="ctrl-btn" onclick="MallApp.Camera.topView()" title="Top View">⊙</button>
+      <button class="ctrl-btn" onclick="MallApp.Camera.perspView()" title="Perspective">◈</button>
+      <div class="ctrl-divider"></div>
+      <button class="ctrl-btn" id="btn-explode" onclick="MallApp.Camera.explodeView()" title="Explode floors">⧉</button>
+      <button class="ctrl-btn" id="btn-animate" onclick="MallApp.Camera.toggleAnimation()" title="Auto-rotate">↻</button>
+    </div>
+
+    <!-- Compass -->
+    <div id="compass" onclick="MallApp.Camera.resetNorth()" title="Reset North">
+      <div id="compass-needle"></div>
+    </div>
+
+    <!-- Minimap -->
+    <div id="minimap">
+      <canvas id="minimap-canvas" width="140" height="110"></canvas>
+      <div id="minimap-label"><span>MINIMAP</span><span id="minimap-floor">ALL</span></div>
+    </div>
+
+    <!-- Phase info -->
+    <div id="phase-info">Phase 1 · No routing · No real-time</div>
+
+    <!-- Tooltip -->
+    <div id="tooltip">
+      <div id="tt-name"></div>
+      <div class="tt-floor" id="tt-floor"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div id="right-panel" class="hidden">
+    <div id="info-card">
+      <div class="info-type" id="info-type"></div>
+      <h2 id="info-name"></h2>
+      <div class="info-floor" id="info-floor"></div>
+      <div class="info-meta-grid">
+        <div class="meta-card"><div class="meta-label">Category</div><div class="meta-value" id="meta-cat">—</div></div>
+        <div class="meta-card"><div class="meta-label">Floor</div><div class="meta-value" id="meta-floor">—</div></div>
+        <div class="meta-card"><div class="meta-label">Unit ID</div><div class="meta-value" id="meta-id">—</div></div>
+        <div class="meta-card"><div class="meta-label">Area (m²)</div><div class="meta-value" id="meta-area">—</div></div>
+      </div>
+      <div class="info-coords">
+        x: <span id="coord-x">0</span> &nbsp; y: <span id="coord-y">0</span> &nbsp; z: <span id="coord-z">0</span>
+      </div>
+      <div class="info-actions">
+        <button class="action-btn primary">🧭 Route to here <small style="margin-left:auto;opacity:.5">(Phase 2)</small></button>
+        <button class="action-btn" onclick="MallApp.Info.focusSelected()">🎯 Focus camera</button>
+        <button class="action-btn" onclick="MallApp.Info.copyCoords()">📋 Copy coordinates</button>
+        <button class="action-btn" onclick="MallApp.Info.close()">✕ Close</button>
+      </div>
+    </div>
+    <div id="nearby-section">
+      <div class="panel-label" style="padding:4px 0 8px">Nearby POIs</div>
+      <div id="nearby-list"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+
+<script>
+
+
+// ── SEARCH ────────────────────────────────────────────────────
+MallApp.Search = (() => {
+  const input = document.getElementById('search-input');
+  const results = document.getElementById('search-results');
+
+  input.addEventListener('input', () => {
+    const q = input.value.trim().toLowerCase();
+    if (!q) { results.classList.remove('visible'); return; }
+    const hits = MallApp.Data.shops.filter(s =>
+      s.name.toLowerCase().includes(q) || s.id.toLowerCase().includes(q) || s.category.toLowerCase().includes(q)
+    ).slice(0, 8);
+    if (!hits.length) { results.classList.remove('visible'); return; }
+    results.innerHTML = hits.map(s => `
+      <div class="search-result-item" onclick="MallApp.Scene.focusById('${s.id}'); MallApp.Search.clear()">
+        <div class="sri-icon" style="background:${s.color}22;color:${s.color}">${s.icon}</div>
+        <span>${s.name}</span>
+        <span class="sri-floor">${['GF','F1','F2'][s.floor]}</span>
+      </div>`).join('');
+    results.classList.add('visible');
+  });
+
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#search-box')) results.classList.remove('visible');
+  });
+
+  function clear() {
+    input.value = '';
+    results.classList.remove('visible');
+  }
+  return { clear };
+})();
+
+
+// ── BOOT SEQUENCE ─────────────────────────────────────────────
+(async function boot() {
+  const progress = document.getElementById('load-progress');
+  const status = document.getElementById('load-status');
+  const steps = [
+    [10, 'Initializing Three.js renderer...'],
+    [25, 'Building floor architecture...'],
+    [45, 'Placing shop units...'],
+    [60, 'Installing escalators & elevators...'],
+    [75, 'Setting up lighting systems...'],
+    [88, 'Configuring navigation controls...'],
+    [96, 'Finalizing scene graph...'],
+    [100, 'Phase 1 ready!']
+  ];
+
+  for (const [p, s] of steps) {
+    await new Promise(r => setTimeout(r, 180));
+    progress.style.width = p + '%';
+    status.textContent = s;
+  }
+
+  await new Promise(r => setTimeout(r, 300));
+
+  // Initialize scene
+  const canvas = document.getElementById('three-canvas');
+  MallApp.Scene.init(canvas);
+
+  // Select F2 by default
+  MallApp.Scene.setFloorFilter(2);
+
+  // Hide loader
+  const loader = document.getElementById('loading');
+  loader.classList.add('fade');
+  setTimeout(() => loader.style.display = 'none', 500);
+})();
+
+</script>
+
+</body>
+</html>
