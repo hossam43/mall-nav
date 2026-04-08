@@ -4,9 +4,9 @@
 //  Fully cleans up on clear().
 // ═══════════════════════════════════════════════════════════════
 
-const MallApp = window.MallApp || {};
+window.MallApp = window.MallApp || {};
 
-MallApp.RoutePath = (() => {
+window.MallApp.RoutePath = (() => {
   const objects = []; // all THREE objects added to scene
 
   // ── Draw the full route ─────────────────────────────────────
@@ -18,33 +18,33 @@ MallApp.RoutePath = (() => {
     const scene = _getScene();
     if (!scene) return;
 
-    const pts = path.map(n => new THREE.Vector3(n.x, n.y + 0.5, n.z));
+    const pts = path.map(n => new THREE.Vector3(n.x, n.y + 0.9, n.z));
 
     // Smooth spline through waypoints
     const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.5);
     const tubePoints = curve.getPoints(pts.length * 20);
 
     // ── Glowing route tube ──
-    const tubeGeo = new THREE.TubeGeometry(curve, pts.length * 20, 0.18, 8, false);
+    const tubeGeo = new THREE.TubeGeometry(curve, pts.length * 20, 0.4, 10, false);
     const tubeMat = new THREE.MeshStandardMaterial({
-      color: 0x4f9eff,
-      emissive: 0x4f9eff,
-      emissiveIntensity: 0.9,
-      transparent: true,
-      opacity: 0.85,
+      color: 0xf5c542,
+      emissive: 0xf5c542,
+      emissiveIntensity: 2.0,
+      transparent: false,
+      opacity: 1.0,
     });
     const tube = new THREE.Mesh(tubeGeo, tubeMat);
     scene.add(tube);
     objects.push(tube);
 
     // Outer glow (slightly larger, more transparent)
-    const glowGeo = new THREE.TubeGeometry(curve, pts.length * 20, 0.38, 8, false);
+    const glowGeo = new THREE.TubeGeometry(curve, pts.length * 20, 0.85, 8, false);
     const glowMat = new THREE.MeshStandardMaterial({
-      color: 0x4f9eff,
-      emissive: 0x4f9eff,
-      emissiveIntensity: 0.3,
+      color: 0xf5c542,
+      emissive: 0xf5c542,
+      emissiveIntensity: 1.0,
       transparent: true,
-      opacity: 0.18,
+      opacity: 0.35,
       side: THREE.BackSide,
     });
     const glow = new THREE.Mesh(glowGeo, glowMat);
@@ -68,11 +68,11 @@ MallApp.RoutePath = (() => {
   function _addDirectionArrows(scene, points) {
     const step = Math.max(1, Math.floor(points.length / 8));
     const arrowMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      emissive: 0xffffff,
-      emissiveIntensity: 0.6,
-      transparent: true,
-      opacity: 0.7,
+      color: 0xf5c542,
+      emissive: 0xf5c542,
+      emissiveIntensity: 1.5,
+      transparent: false,
+      opacity: 1.0,
     });
 
     for (let i = step; i < points.length - step; i += step) {
@@ -162,19 +162,19 @@ MallApp.RoutePath = (() => {
     objects.push(sp);
   }
 
-  // ── Pulse animation (called from MallApp.Scene.animate) ─────
+  // ── Pulse animation (called from window.MallApp.Scene.animate) ─────
   let _pulseObjs = [];
   let _t = 0;
 
   function _startPulse(tubeMat, glowMat) {
-    _pulseObjs = [{ mat: tubeMat, base: 0.9, amp: 0.3 }, { mat: glowMat, base: 0.18, amp: 0.12 }];
+    _pulseObjs = [{ mat: glowMat, base: 0.35, amp: 0.2 }];
   }
 
-  // Called each animation frame from MallApp.Scene
+  // Called each animation frame from window.MallApp.Scene
   function tick(dt) {
     _t += dt || 0.016;
     _pulseObjs.forEach(({ mat, base, amp }) => {
-      mat.opacity = base + Math.sin(_t * 2.5) * amp;
+      if (mat.transparent) mat.opacity = Math.max(0.15, base + Math.sin(_t * 2.5) * amp);
     });
     // Pulse destination spheres
     objects.forEach(obj => {
@@ -217,10 +217,8 @@ MallApp.RoutePath = (() => {
 
   // ── Access Phase 1 scene (it stores the scene internally) ───
   function _getScene() {
-    return MallApp.Scene && MallApp.Scene._scene ? MallApp.Scene._scene : null;
+    return window.MallApp.Scene && window.MallApp.Scene._scene ? window.MallApp.Scene._scene : null;
   }
 
   return { draw, clear, tick };
 })();
-
-window.MallApp = MallApp;

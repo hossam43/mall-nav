@@ -1,19 +1,19 @@
 // ═══════════════════════════════════════════════════════════════
 //  MallNav Phase 2 — A* Path Finder
-//  Consumes MallGraph.Nodes and MallGraph.Edges.
+//  Consumes window.MallGraph.Nodes and window.MallGraph.Edges.
 //  Returns an ordered array of node objects forming the route.
 // ═══════════════════════════════════════════════════════════════
 
-const MallGraph = window.MallGraph || {};
+window.MallGraph = window.MallGraph || {};
 
-MallGraph.PathFinder = (() => {
+window.MallGraph.PathFinder = (() => {
 
   // ── Build adjacency list ────────────────────────────────────
   // Called once on init and whenever the graph changes.
   function buildAdjacency() {
     const adj = {}; // { nodeId: [{ nodeId, cost, type }] }
-    const { nodes, byId } = MallGraph.Nodes;
-    const { edges, PENALTIES } = MallGraph.Edges;
+    const { nodes, byId } = window.MallGraph.Nodes;
+    const { edges, PENALTIES } = window.MallGraph.Edges;
 
     nodes.forEach(n => { adj[n.id] = []; });
 
@@ -87,7 +87,7 @@ MallGraph.PathFinder = (() => {
    * or null if no path exists.
    */
   function findShortestPath(startId, endId) {
-    const { byId } = MallGraph.Nodes;
+    const { byId } = window.MallGraph.Nodes;
     const adj = buildAdjacency();
 
     if (!byId[startId] || !byId[endId]) {
@@ -143,5 +143,3 @@ MallGraph.PathFinder = (() => {
 
   return { findShortestPath, euclidean };
 })();
-
-window.MallGraph = MallGraph;

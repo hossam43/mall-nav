@@ -4,10 +4,10 @@
 //  Bridges graph engine → 3D visualiser → UI panel.
 // ═══════════════════════════════════════════════════════════════
 
-const MallApp = window.MallApp || {};
-const MallGraph = window.MallGraph || {};
+window.MallApp = window.MallApp || {};
+window.MallGraph = window.MallGraph || {};
 
-MallApp.RoutingService = (() => {
+window.MallApp.RoutingService = (() => {
   let activeRoute = null;
 
   // ── Public: compute and display a route ────────────────────
@@ -18,7 +18,7 @@ MallApp.RoutingService = (() => {
   function route(originId, destId) {
     clearRoute();
 
-    const result = MallGraph.PathFinder.findShortestPath(originId, destId);
+    const result = window.MallGraph.PathFinder.findShortestPath(originId, destId);
     if (!result) {
       showRoutingError('No path found between these locations.');
       return null;
@@ -28,10 +28,10 @@ MallApp.RoutingService = (() => {
     activeRoute = { ...result, instructions, originId, destId };
 
     // Draw in 3D
-    MallApp.RoutePath.draw(result.path);
+    window.MallApp.RoutePath.draw(result.path);
 
     // Populate UI
-    MallApp.RouteUI.showRoute(activeRoute);
+    window.MallApp.RouteUI.showRoute(activeRoute);
 
     return activeRoute;
   }
@@ -45,7 +45,7 @@ MallApp.RoutingService = (() => {
       const from = path[i];
       const to   = path[i + 1];
       const type = edgeTypes[i];
-      const dist = Math.round(MallGraph.PathFinder.euclidean(from, to));
+      const dist = Math.round(window.MallGraph.PathFinder.euclidean(from, to));
 
       if (type === 'escalator') {
         steps.push({
@@ -94,8 +94,8 @@ MallApp.RoutingService = (() => {
   // ── Clear current route ─────────────────────────────────────
   function clearRoute() {
     activeRoute = null;
-    if (MallApp.RoutePath) MallApp.RoutePath.clear();
-    if (MallApp.RouteUI)   MallApp.RouteUI.hide();
+    if (window.MallApp.RoutePath) window.MallApp.RoutePath.clear();
+    if (window.MallApp.RouteUI)   window.MallApp.RouteUI.hide();
   }
 
   function showRoutingError(msg) {
@@ -118,5 +118,3 @@ MallApp.RoutingService = (() => {
 
   return { route, clearRoute, getActive: () => activeRoute };
 })();
-
-window.MallApp = MallApp;

@@ -169,10 +169,12 @@ body { font-family: var(--font); background: var(--bg-primary); color: var(--tex
 /* ── Route panel (floating card on canvas) ── */
 #route-panel {
   position: absolute;
-  top: 62px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 360px;
+  bottom: 72px;
+  left: 16px;
+  width: 300px;
+  max-height: calc(100vh - 180px);
+  display: flex;
+  flex-direction: column;
   background: var(--bg-panel);
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -205,65 +207,98 @@ body { font-family: var(--font); background: var(--bg-primary); color: var(--tex
 }
 .route-close-btn:hover { color: var(--text-primary); background: var(--bg-hover); }
 
-/* Mode toggle row */
-.route-mode-row {
-  display: flex;
-  gap: 6px;
-  padding: 10px 14px 8px;
-}
-.route-mode-btn {
-  flex: 1;
-  padding: 6px 0;
-  border-radius: 7px;
-  border: 1px solid var(--border);
-  background: var(--bg-card);
-  color: var(--text-secondary);
-  font-family: var(--font);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.12s;
-}
-.route-mode-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
-.route-mode-btn.active {
-  background: rgba(79,158,255,0.12);
-  border-color: rgba(79,158,255,0.35);
-  color: var(--accent-primary);
-}
-
-/* Origin / destination fields */
-.route-field {
+/* ── Route hint bar ── */
+.route-hint {
   padding: 8px 14px;
+  background: rgba(79,158,255,0.07);
   border-bottom: 1px solid var(--border);
-}
-.route-field-label {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.8px;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  margin-bottom: 4px;
-}
-.route-field-value {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--text-secondary);
-  padding: 6px 10px;
+  line-height: 1.4;
+}
+.route-hint strong { color: var(--accent-primary); font-weight: 600; }
+
+/* ── From/To rows ── */
+.route-field-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+}
+.route-connector-line {
+  width: 2px;
+  height: 10px;
+  background: var(--border);
+  margin-left: 20px;
+}
+.route-field-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 2px solid currentColor;
+}
+.dot-green { background: #4ade8044; border-color: #4ade80; }
+.dot-red   { background: #ff6b6b44; border-color: #ff6b6b; }
+
+.route-field-value {
+  flex: 1;
+  font-size: 12px;
+  color: var(--text-muted);
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 7px;
-  min-height: 32px;
+  padding: 5px 9px;
+  min-height: 30px;
   font-family: var(--mono);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  transition: border-color 0.15s, color 0.15s;
 }
 .route-field-value[data-node-id]:not([data-node-id=""]) {
   color: var(--text-primary);
-  border-color: rgba(79,158,255,0.25);
+  border-color: rgba(79,158,255,0.3);
 }
 
+.route-set-btn {
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.12s;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.route-set-btn:hover  { background: var(--bg-hover); color: var(--text-primary); }
+.route-set-btn.active { background: rgba(79,158,255,0.15); border-color: var(--accent-primary); color: var(--accent-primary); }
+
+.route-error-msg { padding: 6px 14px; color: var(--accent-coral); font-size: 12px; }
+.route-error-msg.hidden { display: none; }
+
+.route-clear-btn {
+  width: 100%;
+  padding: 7px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-card);
+  color: var(--text-muted);
+  font-family: var(--font);
+  font-size: 12px;
+  cursor: pointer;
+  margin-top: 8px;
+  transition: all 0.12s;
+}
+.route-clear-btn:hover { background: var(--bg-hover); color: var(--accent-coral); border-color: var(--accent-coral); }
+
 /* ── Route instructions ── */
-#route-instructions { padding: 10px 14px 14px; border-top: 1px solid var(--border); max-height: 280px; overflow-y: auto; }
+#route-instructions { padding: 10px 14px 14px; border-top: 1px solid var(--border); flex: 1; overflow-y: auto; min-height: 0; }
 #route-instructions::-webkit-scrollbar { width: 4px; }
 #route-instructions::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
 #route-instructions.hidden { display: none; }

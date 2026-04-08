@@ -1,127 +1,123 @@
 // ═══════════════════════════════════════════════════════════════
-//  MallNav Phase 1 — 3D Mall Foundation
-//  Architecture: Modular components, Phase-2-ready coordinates
+//  MallNav — app.js  (Phase 1 + Phase 2, v3)
+//  CORRIDOR-FIRST LAYOUT
+//
+//  The mall is 60×60 per floor. Corridors are 8-unit wide visible
+//  strips forming a clear + cross and perimeter ring. Shops live
+//  in the 4 quadrant blocks well AWAY from corridor centerlines.
+//  Graph nodes sit ON corridor centerlines so routes always follow
+//  visible walkways and never cut through stores.
 // ═══════════════════════════════════════════════════════════════
 
-const MallApp = {};
+window.MallApp = window.MallApp || {};
 
 // ── DATA MODULE ────────────────────────────────────────────────
-MallApp.Data = (() => {
-  const FLOOR_HEIGHT = 5;
+window.MallApp.Data = (() => {
+  const FH = 5;
 
   const shops = [
-    // Ground Floor (floor: 0, y: 0)
-    { id: 'GF-001', name: 'Main Entrance A',   category: 'amenity',  x: 0,    y: 0,  z: -28, floor: 0, color: '#2dd4bf', icon: '🚪', area: 0,  w:6, h:0.2, d:2 },
-    { id: 'GF-002', name: 'Main Entrance B',   category: 'amenity',  x: 0,    y: 0,  z: 28,  floor: 0, color: '#2dd4bf', icon: '🚪', area: 0,  w:6, h:0.2, d:2 },
-    { id: 'GF-003', name: 'FashionZone',       category: 'retail',   x: -14,  y: 0,  z: -18, floor: 0, color: '#4f9eff', icon: '👗', area: 120, w:7, h:3.5, d:6 },
-    { id: 'GF-004', name: 'TechWorld',         category: 'retail',   x: 14,   y: 0,  z: -18, floor: 0, color: '#4f9eff', icon: '💻', area: 95,  w:7, h:3.5, d:6 },
-    { id: 'GF-005', name: 'BookCorner',        category: 'retail',   x: -14,  y: 0,  z: 0,   floor: 0, color: '#4f9eff', icon: '📚', area: 80,  w:7, h:3.5, d:6 },
-    { id: 'GF-006', name: 'SportPlus',         category: 'retail',   x: 14,   y: 0,  z: 0,   floor: 0, color: '#4f9eff', icon: '⚽', area: 110, w:7, h:3.5, d:6 },
-    { id: 'GF-007', name: 'CosmeticHouse',     category: 'retail',   x: -14,  y: 0,  z: 18,  floor: 0, color: '#4f9eff', icon: '💄', area: 75,  w:7, h:3.5, d:6 },
-    { id: 'GF-008', name: 'JewelryBox',        category: 'retail',   x: 14,   y: 0,  z: 18,  floor: 0, color: '#4f9eff', icon: '💎', area: 60,  w:7, h:3.5, d:6 },
-    { id: 'GF-009', name: "Barista's",         category: 'food',     x: -6,   y: 0,  z: -22, floor: 0, color: '#f5c542', icon: '☕', area: 55,  w:5, h:3.5, d:5 },
-    { id: 'GF-010', name: 'Quick Bites',       category: 'food',     x: 6,    y: 0,  z: -22, floor: 0, color: '#f5c542', icon: '🍔', area: 65,  w:5, h:3.5, d:5 },
-    { id: 'GF-011', name: 'Information Desk',  category: 'service',  x: 0,    y: 0,  z: -8,  floor: 0, color: '#7c5cfc', icon: 'ℹ️', area: 20,  w:4, h:3.5, d:3 },
-    { id: 'GF-012', name: 'ATM Zone',          category: 'service',  x: -4,   y: 0,  z: 10,  floor: 0, color: '#7c5cfc', icon: '🏧', area: 10,  w:2, h:3.5, d:2 },
-    { id: 'GF-013', name: 'Restroom (GF)',     category: 'amenity',  x: 4,    y: 0,  z: 10,  floor: 0, color: '#2dd4bf', icon: '🚻', area: 30,  w:3, h:3.5, d:3 },
-    { id: 'GF-ESC', name: 'Escalator Up',      category: 'amenity',  x: -20,  y: 0,  z: 0,   floor: 0, color: '#ff6b6b', icon: '⬆️', area: 15,  w:3, h:3.5, d:5 },
-    { id: 'GF-ELV', name: 'Elevator',          category: 'amenity',  x: 20,   y: 0,  z: 0,   floor: 0, color: '#2dd4bf', icon: '🔲', area: 6,   w:2, h:3.5, d:2 },
+    // ── GROUND FLOOR (y=0) ───────────────────────────────────
+    // NW block  (-x, -z)
+    { id:'GF-001', name:'FashionZone',     category:'retail',  x:-16, y:0,    z:-16, floor:0, color:'#4f9eff', icon:'👗', area:120, w:9, h:3.5, d:9 },
+    { id:'GF-002', name:"Barista's",       category:'food',    x:-16, y:0,    z:-24, floor:0, color:'#f5c542', icon:'☕', area:55,  w:9, h:3.5, d:5 },
+    // NE block  (+x, -z)
+    { id:'GF-003', name:'TechWorld',       category:'retail',  x: 16, y:0,    z:-16, floor:0, color:'#4f9eff', icon:'💻', area:95,  w:9, h:3.5, d:9 },
+    { id:'GF-004', name:'Quick Bites',     category:'food',    x: 16, y:0,    z:-24, floor:0, color:'#f5c542', icon:'🍔', area:65,  w:9, h:3.5, d:5 },
+    // SW block  (-x, +z)
+    { id:'GF-005', name:'CosmeticHouse',   category:'retail',  x:-16, y:0,    z: 16, floor:0, color:'#4f9eff', icon:'💄', area:75,  w:9, h:3.5, d:9 },
+    { id:'GF-006', name:'ATM Zone',        category:'service', x:-22, y:0,    z: 22, floor:0, color:'#7c5cfc', icon:'🏧', area:10,  w:5, h:3.5, d:5 },
+    // SE block  (+x, +z)
+    { id:'GF-007', name:'JewelryBox',      category:'retail',  x: 16, y:0,    z: 16, floor:0, color:'#4f9eff', icon:'💎', area:60,  w:9, h:3.5, d:9 },
+    { id:'GF-008', name:'Restroom GF',     category:'amenity', x: 22, y:0,    z: 22, floor:0, color:'#2dd4bf', icon:'🚻', area:30,  w:5, h:3.5, d:5 },
+    // Centre spine
+    { id:'GF-009', name:'Info Desk',       category:'service', x:  0, y:0,    z: -8, floor:0, color:'#7c5cfc', icon:'ℹ️', area:20,  w:5, h:3.5, d:3 },
+    // Vertical transport
+    { id:'GF-ESC', name:'Escalator Up',    category:'amenity', x:-22, y:0,    z:  0, floor:0, color:'#ff6b6b', icon:'⬆️', area:15,  w:4, h:3.5, d:5 },
+    { id:'GF-ELV', name:'Elevator',        category:'amenity', x: 22, y:0,    z:  0, floor:0, color:'#2dd4bf', icon:'🔲', area:6,   w:3, h:3.5, d:3 },
+    // Entrances
+    { id:'GF-ENT-N',name:'Entrance North', category:'amenity', x:  0, y:0,    z:-29, floor:0, color:'#2dd4bf', icon:'🚪', area:0,   w:8, h:0.2, d:1 },
+    { id:'GF-ENT-S',name:'Entrance South', category:'amenity', x:  0, y:0,    z: 29, floor:0, color:'#2dd4bf', icon:'🚪', area:0,   w:8, h:0.2, d:1 },
 
-    // Floor 1 (floor: 1, y: FLOOR_HEIGHT)
-    { id: 'F1-001', name: 'Side Entrance C',   category: 'amenity',  x: -28,  y: FLOOR_HEIGHT, z: 0,   floor: 1, color: '#2dd4bf', icon: '🚪', area: 0,  w:2, h:0.2, d:6 },
-    { id: 'F1-002', name: 'HomeDecor+',        category: 'retail',   x: -14,  y: FLOOR_HEIGHT, z: -18, floor: 1, color: '#4f9eff', icon: '🛋️', area: 130, w:7, h:3.5, d:6 },
-    { id: 'F1-003', name: 'KidZone',           category: 'retail',   x: 14,   y: FLOOR_HEIGHT, z: -18, floor: 1, color: '#4f9eff', icon: '🧸', area: 90,  w:7, h:3.5, d:6 },
-    { id: 'F1-004', name: 'GameStop',          category: 'retail',   x: -14,  y: FLOOR_HEIGHT, z: 0,   floor: 1, color: '#4f9eff', icon: '🎮', area: 100, w:7, h:3.5, d:6 },
-    { id: 'F1-005', name: 'PhoneHub',          category: 'retail',   x: 14,   y: FLOOR_HEIGHT, z: 0,   floor: 1, color: '#4f9eff', icon: '📱', area: 85,  w:7, h:3.5, d:6 },
-    { id: 'F1-006', name: 'SneakerVault',      category: 'retail',   x: -14,  y: FLOOR_HEIGHT, z: 18,  floor: 1, color: '#4f9eff', icon: '👟', area: 110, w:7, h:3.5, d:6 },
-    { id: 'F1-007', name: 'GourmetCorner',     category: 'food',     x: 14,   y: FLOOR_HEIGHT, z: 18,  floor: 1, color: '#f5c542', icon: '🍱', area: 140, w:7, h:3.5, d:6 },
-    { id: 'F1-008', name: 'Pizza Palace',      category: 'food',     x: -6,   y: FLOOR_HEIGHT, z: 22,  floor: 1, color: '#f5c542', icon: '🍕', area: 95,  w:5, h:3.5, d:5 },
-    { id: 'F1-009', name: 'Sushi Express',     category: 'food',     x: 6,    y: FLOOR_HEIGHT, z: 22,  floor: 1, color: '#f5c542', icon: '🍣', area: 85,  w:5, h:3.5, d:5 },
-    { id: 'F1-010', name: 'Pharmacy',          category: 'service',  x: 0,    y: FLOOR_HEIGHT, z: -8,  floor: 1, color: '#7c5cfc', icon: '💊', area: 70,  w:4, h:3.5, d:3 },
-    { id: 'F1-011', name: 'Currency Exchange', category: 'service',  x: -4,   y: FLOOR_HEIGHT, z: 10,  floor: 1, color: '#7c5cfc', icon: '💱', area: 25,  w:3, h:3.5, d:2 },
-    { id: 'F1-012', name: 'Restroom (F1)',     category: 'amenity',  x: 4,    y: FLOOR_HEIGHT, z: 10,  floor: 1, color: '#2dd4bf', icon: '🚻', area: 30,  w:3, h:3.5, d:3 },
-    { id: 'F1-ESC-D', name: 'Escalator Down', category: 'amenity',  x: -20,  y: FLOOR_HEIGHT, z: 0,   floor: 1, color: '#ff6b6b', icon: '⬇️', area: 15,  w:3, h:3.5, d:5 },
-    { id: 'F1-ESC-U', name: 'Escalator Up',   category: 'amenity',  x: -22,  y: FLOOR_HEIGHT, z: 0,   floor: 1, color: '#ff6b6b', icon: '⬆️', area: 15,  w:3, h:3.5, d:5 },
-    { id: 'F1-ELV',  name: 'Elevator',        category: 'amenity',  x: 20,   y: FLOOR_HEIGHT, z: 0,   floor: 1, color: '#2dd4bf', icon: '🔲', area: 6,   w:2, h:3.5, d:2 },
+    // ── FLOOR 1 (y=FH) ───────────────────────────────────────
+    { id:'F1-001', name:'HomeDecor+',      category:'retail',  x:-16, y:FH,   z:-16, floor:1, color:'#4f9eff', icon:'🛋️', area:130, w:9, h:3.5, d:9 },
+    { id:'F1-002', name:'KidZone',         category:'retail',  x: 16, y:FH,   z:-16, floor:1, color:'#4f9eff', icon:'🧸', area:90,  w:9, h:3.5, d:9 },
+    { id:'F1-003', name:'SneakerVault',    category:'retail',  x:-16, y:FH,   z: 16, floor:1, color:'#4f9eff', icon:'👟', area:110, w:9, h:3.5, d:9 },
+    { id:'F1-004', name:'GourmetCorner',   category:'food',    x: 16, y:FH,   z: 16, floor:1, color:'#f5c542', icon:'🍱', area:140, w:9, h:3.5, d:9 },
+    { id:'F1-005', name:'GameStop',        category:'retail',  x:-16, y:FH,   z:-24, floor:1, color:'#4f9eff', icon:'🎮', area:100, w:9, h:3.5, d:5 },
+    { id:'F1-006', name:'PhoneHub',        category:'retail',  x: 16, y:FH,   z:-24, floor:1, color:'#4f9eff', icon:'📱', area:85,  w:9, h:3.5, d:5 },
+    { id:'F1-007', name:'Pizza Palace',    category:'food',    x:-16, y:FH,   z: 24, floor:1, color:'#f5c542', icon:'🍕', area:95,  w:9, h:3.5, d:5 },
+    { id:'F1-008', name:'Sushi Express',   category:'food',    x: 16, y:FH,   z: 24, floor:1, color:'#f5c542', icon:'🍣', area:85,  w:9, h:3.5, d:5 },
+    { id:'F1-009', name:'Pharmacy',        category:'service', x:  0, y:FH,   z: -8, floor:1, color:'#7c5cfc', icon:'💊', area:70,  w:5, h:3.5, d:3 },
+    { id:'F1-010', name:'Currency Exch.',  category:'service', x:-22, y:FH,   z: 22, floor:1, color:'#7c5cfc', icon:'💱', area:25,  w:5, h:3.5, d:5 },
+    { id:'F1-011', name:'Restroom F1',     category:'amenity', x: 22, y:FH,   z: 22, floor:1, color:'#2dd4bf', icon:'🚻', area:30,  w:5, h:3.5, d:5 },
+    { id:'F1-ESC-D',name:'Escalator Down', category:'amenity', x:-22, y:FH,   z:  0, floor:1, color:'#ff6b6b', icon:'⬇️', area:15,  w:4, h:3.5, d:5 },
+    { id:'F1-ESC-U',name:'Escalator Up',   category:'amenity', x:-22, y:FH,   z: -4, floor:1, color:'#ff6b6b', icon:'⬆️', area:15,  w:4, h:3.5, d:5 },
+    { id:'F1-ELV',  name:'Elevator F1',    category:'amenity', x: 22, y:FH,   z:  0, floor:1, color:'#2dd4bf', icon:'🔲', area:6,   w:3, h:3.5, d:3 },
+    { id:'F1-ENT-W',name:'Entrance West',  category:'amenity', x:-29, y:FH,   z:  0, floor:1, color:'#2dd4bf', icon:'🚪', area:0,   w:1, h:0.2, d:8 },
 
-    // Floor 2 (floor: 2, y: FLOOR_HEIGHT*2)
-    { id: 'F2-001', name: 'Sky Entrance',      category: 'amenity',  x: 28,   y: FLOOR_HEIGHT*2, z: 0,   floor: 2, color: '#2dd4bf', icon: '🚪', area: 0,  w:2, h:0.2, d:6 },
-    { id: 'F2-002', name: 'Food Court',        category: 'food',     x: 0,    y: FLOOR_HEIGHT*2, z: 6,   floor: 2, color: '#f5c542', icon: '🍽️', area: 350, w:14, h:3.5, d:12 },
-    { id: 'F2-003', name: 'Burger Junction',   category: 'food',     x: -14,  y: FLOOR_HEIGHT*2, z: -14, floor: 2, color: '#f5c542', icon: '🍔', area: 100, w:7, h:3.5, d:6 },
-    { id: 'F2-004', name: 'Noodle House',      category: 'food',     x: 14,   y: FLOOR_HEIGHT*2, z: -14, floor: 2, color: '#f5c542', icon: '🍜', area: 90,  w:7, h:3.5, d:6 },
-    { id: 'F2-005', name: 'Dessert World',     category: 'food',     x: -14,  y: FLOOR_HEIGHT*2, z: 20,  floor: 2, color: '#f5c542', icon: '🍰', area: 75,  w:7, h:3.5, d:6 },
-    { id: 'F2-006', name: 'Juice Bar',         category: 'food',     x: 14,   y: FLOOR_HEIGHT*2, z: 20,  floor: 2, color: '#f5c542', icon: '🥤', area: 45,  w:5, h:3.5, d:4 },
-    { id: 'F2-007', name: 'CineMax 7',         category: 'amenity',  x: -8,   y: FLOOR_HEIGHT*2, z: -20, floor: 2, color: '#2dd4bf', icon: '🎬', area: 600, w:12, h:3.5, d:8 },
-    { id: 'F2-008', name: 'Arcade Zone',       category: 'amenity',  x: 8,    y: FLOOR_HEIGHT*2, z: -20, floor: 2, color: '#2dd4bf', icon: '🎯', area: 200, w:8, h:3.5, d:8 },
-    { id: 'F2-009', name: 'Prayer Room',       category: 'amenity',  x: -4,   y: FLOOR_HEIGHT*2, z: 24,  floor: 2, color: '#2dd4bf', icon: '🕌', area: 60,  w:4, h:3.5, d:4 },
-    { id: 'F2-010', name: 'Kids Play Area',    category: 'amenity',  x: 4,    y: FLOOR_HEIGHT*2, z: 24,  floor: 2, color: '#2dd4bf', icon: '🎠', area: 180, w:5, h:3.5, d:5 },
-    { id: 'F2-011', name: 'Restroom (F2)',     category: 'amenity',  x: 4,    y: FLOOR_HEIGHT*2, z: 10,  floor: 2, color: '#2dd4bf', icon: '🚻', area: 30,  w:3, h:3.5, d:3 },
-    { id: 'F2-012', name: 'Customer Service',  category: 'service',  x: -4,   y: FLOOR_HEIGHT*2, z: 10,  floor: 2, color: '#7c5cfc', icon: '🎧', area: 40,  w:3, h:3.5, d:3 },
-    { id: 'F2-ESC', name: 'Escalator Down',   category: 'amenity',  x: -20,  y: FLOOR_HEIGHT*2, z: 0,   floor: 2, color: '#ff6b6b', icon: '⬇️', area: 15,  w:3, h:3.5, d:5 },
-    { id: 'F2-ELV', name: 'Elevator',         category: 'amenity',  x: 20,   y: FLOOR_HEIGHT*2, z: 0,   floor: 2, color: '#2dd4bf', icon: '🔲', area: 6,   w:2, h:3.5, d:2 },
+    // ── FLOOR 2 (y=FH*2) ─────────────────────────────────────
+    { id:'F2-001', name:'Food Court',      category:'food',    x:  0, y:FH*2, z:  0, floor:2, color:'#f5c542', icon:'🍽️', area:350, w:12, h:3.5, d:12},
+    { id:'F2-002', name:'Burger Junction', category:'food',    x:-16, y:FH*2, z:-16, floor:2, color:'#f5c542', icon:'🍔', area:100, w:9, h:3.5, d:9 },
+    { id:'F2-003', name:'Noodle House',    category:'food',    x: 16, y:FH*2, z:-16, floor:2, color:'#f5c542', icon:'🍜', area:90,  w:9, h:3.5, d:9 },
+    { id:'F2-004', name:'Dessert World',   category:'food',    x:-16, y:FH*2, z: 16, floor:2, color:'#f5c542', icon:'🍰', area:75,  w:9, h:3.5, d:9 },
+    { id:'F2-005', name:'Juice Bar',       category:'food',    x: 16, y:FH*2, z: 16, floor:2, color:'#f5c542', icon:'🥤', area:45,  w:9, h:3.5, d:9 },
+    { id:'F2-006', name:'CineMax 7',       category:'amenity', x:-16, y:FH*2, z:-24, floor:2, color:'#2dd4bf', icon:'🎬', area:200, w:9, h:3.5, d:5 },
+    { id:'F2-007', name:'Arcade Zone',     category:'amenity', x: 16, y:FH*2, z:-24, floor:2, color:'#2dd4bf', icon:'🎯', area:200, w:9, h:3.5, d:5 },
+    { id:'F2-008', name:'Prayer Room',     category:'amenity', x:-22, y:FH*2, z: 22, floor:2, color:'#2dd4bf', icon:'🕌', area:60,  w:5, h:3.5, d:5 },
+    { id:'F2-009', name:'Kids Play Area',  category:'amenity', x: 22, y:FH*2, z: 22, floor:2, color:'#2dd4bf', icon:'🎠', area:180, w:5, h:3.5, d:5 },
+    { id:'F2-010', name:'Customer Service',category:'service', x:  0, y:FH*2, z: -8, floor:2, color:'#7c5cfc', icon:'🎧', area:40,  w:5, h:3.5, d:3 },
+    { id:'F2-011', name:'Restroom F2',     category:'amenity', x: 22, y:FH*2, z:  0, floor:2, color:'#2dd4bf', icon:'🚻', area:30,  w:3, h:3.5, d:5 },
+    { id:'F2-ESC', name:'Escalator Down',  category:'amenity', x:-22, y:FH*2, z:  0, floor:2, color:'#ff6b6b', icon:'⬇️', area:15,  w:4, h:3.5, d:5 },
+    { id:'F2-ELV', name:'Elevator F2',     category:'amenity', x: 22, y:FH*2, z:  0, floor:2, color:'#2dd4bf', icon:'🔲', area:6,   w:3, h:3.5, d:3 },
+    { id:'F2-ENT-E',name:'Sky Entrance',   category:'amenity', x: 29, y:FH*2, z:  0, floor:2, color:'#2dd4bf', icon:'🚪', area:0,   w:1, h:0.2, d:8 },
   ];
 
-  const corridors = [
-    // Ground floor corridors
-    { id: 'C-GF-H', floor: 0, x: 0, y: 0.15, z: 0,   w: 8, h: 0.3, d: 52, color: 0x2a2f42 },
-    { id: 'C-GF-V', floor: 0, x: 0, y: 0.15, z: 0,   w: 32, h: 0.3, d: 8, color: 0x2a2f42 },
-    // Floor 1 corridors
-    { id: 'C-F1-H', floor: 1, x: 0, y: FLOOR_HEIGHT+0.15, z: 0, w: 8, h: 0.3, d: 52, color: 0x2a2f42 },
-    { id: 'C-F1-V', floor: 1, x: 0, y: FLOOR_HEIGHT+0.15, z: 0, w: 32, h: 0.3, d: 8, color: 0x2a2f42 },
-    // Floor 2 corridors
-    { id: 'C-F2-H', floor: 2, x: 0, y: FLOOR_HEIGHT*2+0.15, z: 0, w: 8, h: 0.3, d: 52, color: 0x2a2f42 },
-    { id: 'C-F2-V', floor: 2, x: 0, y: FLOOR_HEIGHT*2+0.15, z: 0, w: 32, h: 0.3, d: 8, color: 0x2a2f42 },
-  ];
+  // ── CORRIDOR GEOMETRY ───────────────────────────────────────
+  // 8-unit wide walkable strips, clearly distinct from floor plate.
+  // Cross spine (NS + EW) + west/east perimeter rings.
+  const cH = 0.24; // corridor slab height above floor
+  const corridors = [];
+  for (let f = 0; f < 3; f++) {
+    const y = f * FH + cH / 2;
+    corridors.push({ id:`C${f}-NS`,  floor:f, x:  0, y, z:  0, w: 8, h:cH, d:58 }); // N-S spine
+    corridors.push({ id:`C${f}-EW`,  floor:f, x:  0, y, z:  0, w:58, h:cH, d: 8 }); // E-W spine
+    corridors.push({ id:`C${f}-WR`,  floor:f, x:-22, y, z:  0, w: 8, h:cH, d:58 }); // west ring
+    corridors.push({ id:`C${f}-ER`,  floor:f, x: 22, y, z:  0, w: 8, h:cH, d:58 }); // east ring
+    corridors.push({ id:`C${f}-NR`,  floor:f, x:  0, y, z:-22, w:58, h:cH, d: 8 }); // north ring
+    corridors.push({ id:`C${f}-SR`,  floor:f, x:  0, y, z: 22, w:58, h:cH, d: 8 }); // south ring
+  }
 
-  return { shops, corridors, FLOOR_HEIGHT };
+  return { shops, corridors, FLOOR_HEIGHT: FH };
 })();
 
-// ── SCENE MODULE (MallScene) ───────────────────────────────────
-MallApp.Scene = (() => {
-  let scene, camera, renderer, controls, raycaster, mouse;
-  let shopMeshes = [], corridorMeshes = [], labelSprites = [];
-  let floorPlates = [], gridHelper;
-  let selectedMesh = null;
-  let hoveredMesh = null;
-  let autoRotate = false;
-  let exploded = false;
-  let animFrameId;
-  let currentFloorFilter = 2;
-
-  const ORIGINAL_Y = {};
-
-  function hexToVec(hex) {
-    const r = ((hex >> 16) & 255) / 255;
-    const g = ((hex >> 8) & 255) / 255;
-    const b = (hex & 255) / 255;
-    return new THREE.Color(r, g, b);
-  }
-
-  function cssToHex(css) {
-    const c = new THREE.Color(css);
-    return c;
-  }
+// ── SCENE ──────────────────────────────────────────────────────
+window.MallApp.Scene = (() => {
+  let scene, camera, renderer, raycaster, mouse;
+  let shopMeshes=[], corridorMeshes=[], labelSprites=[], networkLines=[];
+  let floorPlates=[];
+  let selectedMesh=null, hoveredMesh=null;
+  let autoRotate=false, lastTime=0, currentFloorFilter='all';
+  const ORIGINAL_Y={};
 
   function init(canvas) {
-    // Scene
     scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0a0c12);
-    scene.fog = new THREE.Fog(0x0a0c12, 80, 140);
+    window.MallApp.Scene._scene = scene;
+    scene.background = new THREE.Color(0x070910);
+    scene.fog = new THREE.FogExp2(0x070910, 0.007);
 
-    // Camera
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 500);
-    camera.position.set(40, 30, 50);
+    const w=canvas.clientWidth, h=canvas.clientHeight;
+    camera = new THREE.PerspectiveCamera(45, w/h, 0.1, 500);
+    camera.position.set(60, 50, 70);
     camera.lookAt(0, 5, 0);
 
-    // Renderer
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(w, h);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
 
-    // Raycaster
     raycaster = new THREE.Raycaster();
     mouse = new THREE.Vector2();
 
@@ -129,767 +125,640 @@ MallApp.Scene = (() => {
     buildFloorPlates();
     buildCorridors();
     buildShops();
-    buildEscalators();
-    buildElevators();
-    buildGridHelper();
+    buildVerticalTransport();
     buildAtrium();
-
+    buildNetworkOverlay();
     setupOrbitControls();
     setupEvents(canvas);
     animate();
-
     updateUI();
   }
 
+  // ── Lighting ─────────────────────────────────────────────────
   function setupLighting() {
-    const ambient = new THREE.AmbientLight(0xffffff, 0.4);
-    scene.add(ambient);
-
-    const sunLight = new THREE.DirectionalLight(0xffeedd, 1.2);
-    sunLight.position.set(30, 50, 30);
-    sunLight.castShadow = true;
-    sunLight.shadow.camera.near = 0.1;
-    sunLight.shadow.camera.far = 200;
-    sunLight.shadow.camera.left = -50;
-    sunLight.shadow.camera.right = 50;
-    sunLight.shadow.camera.top = 50;
-    sunLight.shadow.camera.bottom = -50;
-    sunLight.shadow.mapSize.set(2048, 2048);
-    scene.add(sunLight);
-
-    const fillLight = new THREE.DirectionalLight(0x4f9eff, 0.3);
-    fillLight.position.set(-20, 10, -20);
-    scene.add(fillLight);
-
-    const hemi = new THREE.HemisphereLight(0x2a3a5c, 0x0a0c12, 0.5);
-    scene.add(hemi);
-
-    // Point lights per floor
-    [0, 5, 10].forEach((y, i) => {
-      const cols = [0x4f9eff, 0x7c5cfc, 0xf5c542];
-      const p = new THREE.PointLight(cols[i], 0.4, 30);
-      p.position.set(0, y + 2, 0);
-      scene.add(p);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.38));
+    const sun = new THREE.DirectionalLight(0xfff4d0, 1.3);
+    sun.position.set(45, 65, 40);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048,2048);
+    sun.shadow.camera.left=-65; sun.shadow.camera.right=65;
+    sun.shadow.camera.top=65;   sun.shadow.camera.bottom=-65;
+    sun.shadow.camera.far=200;
+    scene.add(sun);
+    const fill = new THREE.DirectionalLight(0x5080ff, 0.22);
+    fill.position.set(-35,20,-35); scene.add(fill);
+    scene.add(new THREE.HemisphereLight(0x223355, 0x050810, 0.45));
+    const FH = window.MallApp.Data.FLOOR_HEIGHT;
+    [[0,0x2dd4bf],[FH,0x4f9eff],[FH*2,0x7c5cfc]].forEach(([y,c])=>{
+      const p=new THREE.PointLight(c,0.55,55); p.position.set(0,y+3,0); scene.add(p);
     });
   }
 
+  // ── Floor plates ──────────────────────────────────────────────
   function buildFloorPlates() {
-    const FH = MallApp.Data.FLOOR_HEIGHT;
-    const floorColors = [0x12151e, 0x0f1219, 0x0d1015];
-    const borderColors = [0x2dd4bf, 0x4f9eff, 0x7c5cfc];
-
-    for (let f = 0; f < 3; f++) {
-      const geo = new THREE.BoxGeometry(62, 0.3, 62);
-      const mat = new THREE.MeshStandardMaterial({
-        color: floorColors[f], roughness: 0.9, metalness: 0.1,
-        transparent: true, opacity: 0.95
-      });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(0, f * FH - 0.15, 0);
-      mesh.receiveShadow = true;
-      mesh.userData = { type: 'floor', floor: f };
-      scene.add(mesh);
-      floorPlates.push(mesh);
-
-      // Floor border glow line
-      const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(62, 0.3, 62));
-      const lineMat = new THREE.LineBasicMaterial({ color: borderColors[f], transparent: true, opacity: 0.3 });
-      const line = new THREE.LineSegments(edges, lineMat);
-      line.position.set(0, f * FH - 0.15, 0);
-      scene.add(line);
-
-      // Floor label (floating)
-      const labels = ['Ground Floor', 'Floor 1', 'Floor 2'];
-      const sp = makeTextSprite(labels[f], { fontSize: 28, color: `#${borderColors[f].toString(16).padStart(6,'0')}` });
-      sp.position.set(-28, f * FH + 1.5, -28);
-      sp.scale.set(16, 4, 1);
-      sp.userData = { type: 'floor-label', floor: f };
-      scene.add(sp);
-      labelSprites.push(sp);
-    }
-  }
-
-  function buildCorridors() {
-    MallApp.Data.corridors.forEach(c => {
-      const geo = new THREE.BoxGeometry(c.w, c.h, c.d);
-      const mat = new THREE.MeshStandardMaterial({
-        color: c.color, roughness: 0.8, metalness: 0.2,
-        transparent: true, opacity: 0.6
-      });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(c.x, c.y, c.z);
-      mesh.receiveShadow = true;
-      mesh.userData = { type: 'corridor', id: c.id, floor: c.floor };
-      scene.add(mesh);
-      corridorMeshes.push(mesh);
-    });
-  }
-
-  // ── ShopUnit component ──
-  function buildShops() {
-    const data = MallApp.Data.shops;
-    data.forEach(shop => {
-      const grp = new THREE.Group();
-      grp.position.set(shop.x, shop.y, shop.z);
-      ORIGINAL_Y[shop.id] = shop.y;
-
-      // Main box
-      const geo = new THREE.BoxGeometry(shop.w || 6, shop.h || 3.5, shop.d || 6);
-      const col = new THREE.Color(shop.color);
-      const mat = new THREE.MeshStandardMaterial({
-        color: col, roughness: 0.6, metalness: 0.15,
-        transparent: true, opacity: 0.85,
-        emissive: col, emissiveIntensity: 0.05
-      });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.y = (shop.h || 3.5) / 2;
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-
-      // Edge highlight
-      const edges = new THREE.EdgesGeometry(geo);
-      const edgeMat = new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.4 });
-      const edgeMesh = new THREE.LineSegments(edges, edgeMat);
-      edgeMesh.position.y = (shop.h || 3.5) / 2;
-
-      // Rooftop accent
-      const roofGeo = new THREE.BoxGeometry(shop.w || 6, 0.08, shop.d || 6);
-      const roofMat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.3 });
-      const roofMesh = new THREE.Mesh(roofGeo, roofMat);
-      roofMesh.position.y = (shop.h || 3.5) + 0.04;
-
-      grp.add(mesh);
-      grp.add(edgeMesh);
-      grp.add(roofMesh);
-
-      // Label sprite
-      const sp = makeTextSprite(shop.name, { fontSize: 22, color: '#ffffff' });
-      sp.position.set(0, (shop.h || 3.5) + 1.2, 0);
-      sp.scale.set(8, 2, 1);
-      sp.userData = { type: 'label' };
-      grp.add(sp);
-      labelSprites.push(sp);
-
-      grp.userData = {
-        type: 'shop', id: shop.id, name: shop.name,
-        category: shop.category, floor: shop.floor,
-        x: shop.x, y: shop.y, z: shop.z,
-        color: shop.color, icon: shop.icon,
-        area: shop.area, mainMesh: mesh
-      };
-
-      scene.add(grp);
-      shopMeshes.push(grp);
-    });
-  }
-
-  function buildEscalators() {
-    const FH = MallApp.Data.FLOOR_HEIGHT;
-    // Visual escalator between floors
-    for (let f = 0; f < 2; f++) {
-      const stepsGrp = new THREE.Group();
-      const rampGeo = new THREE.BoxGeometry(3.5, 0.2, FH * 1.1);
-      const rampMat = new THREE.MeshStandardMaterial({ color: 0x333850, metalness: 0.6, roughness: 0.3 });
-      const ramp = new THREE.Mesh(rampGeo, rampMat);
-      stepsGrp.add(ramp);
-
-      // Handrail
-      [-.8, .8].forEach(side => {
-        const hGeo = new THREE.BoxGeometry(0.08, 0.08, FH * 1.1);
-        const hMat = new THREE.MeshStandardMaterial({ color: 0x4f9eff, metalness: 0.8 });
-        const h = new THREE.Mesh(hGeo, hMat);
-        h.position.x = side;
-        stepsGrp.add(h);
-      });
-
-      stepsGrp.rotation.x = -Math.atan2(FH, FH * 0.9);
-      stepsGrp.position.set(-21, f * FH + FH / 2, 0);
-      stepsGrp.userData = { type: 'structural' };
-      scene.add(stepsGrp);
-    }
-  }
-
-  function buildElevators() {
-    const FH = MallApp.Data.FLOOR_HEIGHT;
-    // Elevator shaft
-    const shaftGeo = new THREE.BoxGeometry(2.2, FH * 3 + 0.5, 2.2);
-    const shaftMat = new THREE.MeshStandardMaterial({
-      color: 0x1a2035, metalness: 0.5, roughness: 0.4,
-      transparent: true, opacity: 0.7
-    });
-    const shaft = new THREE.Mesh(shaftGeo, shaftMat);
-    shaft.position.set(20, FH * 1.5 - 0.25, 0);
-    scene.add(shaft);
-
-    const shaftEdges = new THREE.EdgesGeometry(shaftGeo);
-    const shaftLine = new THREE.LineSegments(shaftEdges, new THREE.LineBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0.5 }));
-    shaftLine.position.set(20, FH * 1.5 - 0.25, 0);
-    scene.add(shaftLine);
-
-    // Elevator car
-    const carGeo = new THREE.BoxGeometry(1.8, 2.8, 1.8);
-    const carMat = new THREE.MeshStandardMaterial({ color: 0x2dd4bf, metalness: 0.7, roughness: 0.3, emissive: 0x2dd4bf, emissiveIntensity: 0.1 });
-    const car = new THREE.Mesh(carGeo, carMat);
-    car.position.set(20, 1.4, 0);
-    car.userData = { type: 'elevator-car' };
-    scene.add(car);
-
-    // Animate elevator car
-    car.userData.animY = 0;
-    car.userData.animDir = 1;
-    MallApp.Scene._elevatorCar = car;
-  }
-
-  function buildGridHelper() {
-    gridHelper = new THREE.GridHelper(62, 31, 0x1a1f30, 0x141820);
-    gridHelper.position.y = -0.01;
-    gridHelper.visible = false;
-    scene.add(gridHelper);
-  }
-
-  function buildAtrium() {
-    // Central glass atrium pillars
-    const FH = MallApp.Data.FLOOR_HEIGHT;
-    const pillarPositions = [[-28,-28],[28,-28],[-28,28],[28,28]];
-    pillarPositions.forEach(([px, pz]) => {
-      const geo = new THREE.CylinderGeometry(0.4, 0.4, FH * 3, 8);
-      const mat = new THREE.MeshStandardMaterial({ color: 0x334060, metalness: 0.8, roughness: 0.2, transparent: true, opacity: 0.6 });
-      const pillar = new THREE.Mesh(geo, mat);
-      pillar.position.set(px, FH * 1.5, pz);
-      pillar.castShadow = true;
-      scene.add(pillar);
-    });
-
-    // Glass ceiling / roof
-    const roofGeo = new THREE.BoxGeometry(66, 0.15, 66);
-    const roofMat = new THREE.MeshStandardMaterial({
-      color: 0x1a2540, metalness: 0.3, roughness: 0.1,
-      transparent: true, opacity: 0.25
-    });
-    const roof = new THREE.Mesh(roofGeo, roofMat);
-    roof.position.y = FH * 3 + 0.08;
-    scene.add(roof);
-
-    // Skylight
-    const skyGeo = new THREE.BoxGeometry(20, 0.05, 20);
-    const skyMat = new THREE.MeshStandardMaterial({ color: 0x4f9eff, emissive: 0x4f9eff, emissiveIntensity: 0.15, transparent: true, opacity: 0.15 });
-    const sky = new THREE.Mesh(skyGeo, skyMat);
-    sky.position.set(0, FH * 3 + 0.1, 0);
-    scene.add(sky);
-  }
-
-  // ── Simple text sprite ──
-  function makeTextSprite(text, opts = {}) {
-    const fontSize = opts.fontSize || 24;
-    const color = opts.color || '#ffffff';
-    const canvas = document.createElement('canvas');
-    canvas.width = 256; canvas.height = 64;
-    const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, 256, 64);
-    ctx.font = `500 ${fontSize}px Space Grotesk, sans-serif`;
-    ctx.fillStyle = color;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, 128, 32);
-    const tex = new THREE.CanvasTexture(canvas);
-    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
-    return new THREE.Sprite(mat);
-  }
-
-  // ── OrbitControls (manual implementation) ──
-  function setupOrbitControls() {
-    let isDragging = false, isRightDrag = false;
-    let lastX = 0, lastY = 0;
-    let spherical = { r: 70, theta: Math.PI / 4, phi: Math.PI / 4 };
-    let target = new THREE.Vector3(0, 5, 0);
-    let targetSpherical = { ...spherical };
-
-    const canvas = renderer.domElement;
-
-    function updateCamera() {
-      const r = spherical.r;
-      const t = spherical.theta;
-      const p = spherical.phi;
-      camera.position.set(
-        target.x + r * Math.sin(p) * Math.sin(t),
-        target.y + r * Math.cos(p),
-        target.z + r * Math.sin(p) * Math.cos(t)
+    const FH=window.MallApp.Data.FLOOR_HEIGHT;
+    const fCols=[0x0d1018,0x0b0e16,0x090c14];
+    const bCols=[0x2dd4bf,0x4f9eff,0x7c5cfc];
+    const lbls=['Ground Floor','Floor 1','Floor 2'];
+    for(let f=0;f<3;f++){
+      const geo=new THREE.BoxGeometry(64,0.28,64);
+      const mat=new THREE.MeshStandardMaterial({color:fCols[f],roughness:0.97,metalness:0.03,transparent:true,opacity:0.98});
+      const mesh=new THREE.Mesh(geo,mat);
+      mesh.position.set(0,f*FH-0.14,0);
+      mesh.receiveShadow=true;
+      mesh.userData={type:'floor',floor:f};
+      scene.add(mesh); floorPlates.push(mesh);
+      // border ring
+      const ring=new THREE.LineSegments(
+        new THREE.EdgesGeometry(geo),
+        new THREE.LineBasicMaterial({color:bCols[f],transparent:true,opacity:0.35})
       );
-      camera.lookAt(target);
-      // Update compass
-      const needle = document.getElementById('compass-needle');
-      if (needle) needle.style.transform = `rotate(${-t}rad)`;
+      ring.position.set(0,f*FH-0.14,0); scene.add(ring);
+      // label
+      const sp=makeTextSprite(lbls[f],{fontSize:26,color:'#'+bCols[f].toString(16).padStart(6,'0')});
+      sp.position.set(-28,f*FH+2,-31); sp.scale.set(14,3.5,1);
+      sp.userData={type:'floor-label',floor:f}; scene.add(sp); labelSprites.push(sp);
     }
-
-    canvas.addEventListener('mousedown', e => {
-      isDragging = true;
-      isRightDrag = e.button === 2;
-      lastX = e.clientX; lastY = e.clientY;
-    });
-    canvas.addEventListener('contextmenu', e => e.preventDefault());
-    window.addEventListener('mouseup', () => { isDragging = false; });
-    window.addEventListener('mousemove', e => {
-      if (!isDragging) return;
-      const dx = e.clientX - lastX;
-      const dy = e.clientY - lastY;
-      lastX = e.clientX; lastY = e.clientY;
-
-      if (isRightDrag) {
-        // Pan
-        const right = new THREE.Vector3();
-        const up = new THREE.Vector3();
-        camera.getWorldDirection(up);
-        right.crossVectors(up, camera.up).normalize();
-        target.addScaledVector(right, -dx * 0.04);
-        target.y += dy * 0.04;
-      } else {
-        spherical.theta -= dx * 0.008;
-        spherical.phi = Math.max(0.1, Math.min(Math.PI * 0.48, spherical.phi + dy * 0.008));
-      }
-      updateCamera();
-    });
-    canvas.addEventListener('wheel', e => {
-      spherical.r = Math.max(10, Math.min(120, spherical.r + e.deltaY * 0.05));
-      updateCamera();
-      e.preventDefault();
-    }, { passive: false });
-
-    // Touch support
-    let lastTouch = null;
-    canvas.addEventListener('touchstart', e => {
-      if (e.touches.length === 1) { lastTouch = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }
-    }, { passive: true });
-    canvas.addEventListener('touchmove', e => {
-      if (e.touches.length === 1 && lastTouch) {
-        const dx = e.touches[0].clientX - lastTouch.x;
-        const dy = e.touches[0].clientY - lastTouch.y;
-        spherical.theta -= dx * 0.01;
-        spherical.phi = Math.max(0.1, Math.min(Math.PI * 0.48, spherical.phi + dy * 0.01));
-        lastTouch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-        updateCamera();
-      }
-    }, { passive: true });
-
-    MallApp.Scene._updateCamera = updateCamera;
-    MallApp.Scene._spherical = spherical;
-    MallApp.Scene._target = target;
-    updateCamera();
   }
 
-  function setupEvents(canvas) {
-    const tooltip = document.getElementById('tooltip');
-    const ttName = document.getElementById('tt-name');
-    const ttFloor = document.getElementById('tt-floor');
+  // ── Corridors (the actual visible walkable surface) ───────────
+  function buildCorridors() {
+    // Two materials: walkway surface and edge highlight
+    const walkCol  = 0x1e2840;  // blue-tinted dark, clearly different from black floor
+    const edgeCol  = 0x2d3d5c;
 
-    canvas.addEventListener('mousemove', e => {
-      const rect = canvas.getBoundingClientRect();
-      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    window.MallApp.Data.corridors.forEach(c => {
+      const FH=window.MallApp.Data.FLOOR_HEIGHT;
+      const geo=new THREE.BoxGeometry(c.w,c.h,c.d);
 
-      raycaster.setFromCamera(mouse, camera);
-      const hits = raycaster.intersectObjects(shopMeshes, true).filter(h => h.object.parent && h.object.parent.userData.type === 'shop');
+      // Main walkway slab
+      const mat=new THREE.MeshStandardMaterial({
+        color:walkCol, roughness:0.75, metalness:0.18, transparent:false
+      });
+      const mesh=new THREE.Mesh(geo,mat);
+      mesh.position.set(c.x,c.y,c.z);
+      mesh.receiveShadow=true;
+      mesh.userData={type:'corridor',floor:c.floor};
+      scene.add(mesh); corridorMeshes.push(mesh);
 
-      if (hits.length > 0) {
-        const grp = hits[0].object.parent;
-        if (hoveredMesh !== grp) {
-          if (hoveredMesh && hoveredMesh !== selectedMesh) unhighlightMesh(hoveredMesh);
-          hoveredMesh = grp;
-          if (grp !== selectedMesh) highlightMesh(grp, 'hover');
-          canvas.style.cursor = 'pointer';
+      // Surface sheen line (thin bright strip down centre)
+      const isNS = c.d > c.w;
+      const sheenGeo = new THREE.BoxGeometry(
+        isNS ? 0.6 : c.w,
+        0.015,
+        isNS ? c.d : 0.6
+      );
+      const sheenMat = new THREE.MeshStandardMaterial({
+        color:0x3a4f70, emissive:0x3a4f70, emissiveIntensity:0.4, roughness:0.5
+      });
+      const sheen=new THREE.Mesh(sheenGeo,sheenMat);
+      sheen.position.set(c.x, c.y+c.h/2+0.008, c.z);
+      scene.add(sheen);
+
+      // Edge border lines (make corridor perimeter pop)
+      const edgeMat=new THREE.LineBasicMaterial({color:edgeCol,transparent:true,opacity:0.6});
+      const edgeLine=new THREE.LineSegments(new THREE.EdgesGeometry(geo),edgeMat);
+      edgeLine.position.set(c.x,c.y,c.z); scene.add(edgeLine);
+    });
+  }
+
+  // ── Network graph overlay ────────────────────────────────────
+  // Draw graph edges as thin translucent lines ON the corridor surface.
+  // This makes the routing logic VISIBLE to the user.
+  function buildNetworkOverlay() {
+    setTimeout(()=>{
+      if(!window.MallGraph||!window.MallGraph.Nodes||!window.MallGraph.Edges) return;
+      const {byId}=window.MallGraph.Nodes;
+      const {edges}=window.MallGraph.Edges;
+
+      edges.forEach(({from,to,type})=>{
+        const a=byId[from], b=byId[to];
+        if(!a||!b||type!=='walk') return;
+        const pts=[
+          new THREE.Vector3(a.x,a.y+0.38,a.z),
+          new THREE.Vector3(b.x,b.y+0.38,b.z),
+        ];
+        const col=[0x2dd4bf,0x4f9eff,0x7c5cfc][a.floor]||0x4f9eff;
+        const line=new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(pts),
+          new THREE.LineBasicMaterial({color:col,transparent:true,opacity:0.3})
+        );
+        line.userData={type:'network-line',floor:a.floor};
+        scene.add(line); networkLines.push(line);
+      });
+
+      // Junction dots
+      const dotGeo=new THREE.SphereGeometry(0.22,7,7);
+      Object.values(byId).forEach(n=>{
+        if(n.type!=='intersection') return;
+        const col=[0x2dd4bf,0x4f9eff,0x7c5cfc][n.floor]||0x4f9eff;
+        const dot=new THREE.Mesh(dotGeo,
+          new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:0.7})
+        );
+        dot.position.set(n.x,n.y+0.4,n.z);
+        dot.userData={type:'network-dot',floor:n.floor};
+        scene.add(dot); networkLines.push(dot);
+      });
+    },120);
+  }
+
+  // ── Shops ────────────────────────────────────────────────────
+  function buildShops() {
+    window.MallApp.Data.shops.forEach(shop=>{
+      const grp=new THREE.Group();
+      grp.position.set(shop.x,shop.y,shop.z);
+      ORIGINAL_Y[shop.id]=shop.y;
+
+      const sw=shop.w||8, sh=shop.h||3.5, sd=shop.d||8;
+      const col=new THREE.Color(shop.color);
+
+      // Main block
+      const geo=new THREE.BoxGeometry(sw,sh,sd);
+      const mat=new THREE.MeshStandardMaterial({
+        color:col, roughness:0.52, metalness:0.22,
+        transparent:true, opacity:shop.area===0?0.35:0.9,
+        emissive:col, emissiveIntensity:0.07
+      });
+      const mesh=new THREE.Mesh(geo,mat);
+      mesh.position.y=sh/2;
+      mesh.castShadow=true; mesh.receiveShadow=true;
+
+      // Fascia (bright band at shop front)
+      const fascia=new THREE.Mesh(
+        new THREE.BoxGeometry(sw,0.45,0.06),
+        new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:0.55})
+      );
+      fascia.position.set(0,0.22,sd/2+0.04);
+      grp.add(fascia);
+
+      // Edge lines
+      const edgeMesh=new THREE.LineSegments(
+        new THREE.EdgesGeometry(geo),
+        new THREE.LineBasicMaterial({color:col,transparent:true,opacity:0.55})
+      );
+      edgeMesh.position.y=sh/2;
+
+      // Roof glow cap
+      const roofMesh=new THREE.Mesh(
+        new THREE.BoxGeometry(sw,0.1,sd),
+        new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:0.4})
+      );
+      roofMesh.position.y=sh+0.05;
+
+      grp.add(mesh); grp.add(edgeMesh); grp.add(roofMesh);
+
+      // Label
+      if(shop.area>0){
+        const sp=makeTextSprite(shop.icon+' '+shop.name,{fontSize:20,color:'#ffffff'});
+        sp.position.set(0,sh+1.1,0); sp.scale.set(9,2.2,1);
+        sp.userData={type:'label'}; grp.add(sp); labelSprites.push(sp);
+      }
+
+      grp.userData={
+        type:'shop',id:shop.id,name:shop.name,category:shop.category,
+        floor:shop.floor,x:shop.x,y:shop.y,z:shop.z,
+        color:shop.color,icon:shop.icon,area:shop.area,mainMesh:mesh
+      };
+      scene.add(grp); shopMeshes.push(grp);
+    });
+  }
+
+  // ── Escalators & Elevator ────────────────────────────────────
+  function buildVerticalTransport() {
+    const FH=window.MallApp.Data.FLOOR_HEIGHT;
+    for(let f=0;f<2;f++){
+      const g=new THREE.Group();
+      g.add(new THREE.Mesh(
+        new THREE.BoxGeometry(4,0.25,FH*1.18),
+        new THREE.MeshStandardMaterial({color:0x232d45,metalness:0.7,roughness:0.25})
+      ));
+      [-1.7,1.7].forEach(s=>{
+        const h=new THREE.Mesh(
+          new THREE.BoxGeometry(0.12,0.12,FH*1.18),
+          new THREE.MeshStandardMaterial({color:0x4f9eff,metalness:0.9})
+        );
+        h.position.x=s; g.add(h);
+      });
+      for(let i=0;i<9;i++){
+        const step=new THREE.Mesh(
+          new THREE.BoxGeometry(3.6,0.06,0.06),
+          new THREE.MeshStandardMaterial({color:0x3a4a6a})
+        );
+        step.position.z=-FH*0.56+i*(FH*1.12/9); g.add(step);
+      }
+      g.rotation.x=-Math.atan2(FH,FH*0.96);
+      g.position.set(-22,f*FH+FH/2,0);
+      scene.add(g);
+    }
+
+    // Elevator shaft (east)
+    const shaft=new THREE.Mesh(
+      new THREE.BoxGeometry(3.5,FH*3+1.2,3.5),
+      new THREE.MeshStandardMaterial({color:0x111826,metalness:0.6,roughness:0.35,transparent:true,opacity:0.75})
+    );
+    shaft.position.set(22,FH*1.5-0.6,0); scene.add(shaft);
+    const shaftEdge=new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(3.5,FH*3+1.2,3.5)),
+      new THREE.LineBasicMaterial({color:0x2dd4bf,transparent:true,opacity:0.6})
+    );
+    shaftEdge.position.set(22,FH*1.5-0.6,0); scene.add(shaftEdge);
+
+    const car=new THREE.Mesh(
+      new THREE.BoxGeometry(2.8,2.8,2.8),
+      new THREE.MeshStandardMaterial({color:0x2dd4bf,metalness:0.7,roughness:0.3,emissive:0x2dd4bf,emissiveIntensity:0.14})
+    );
+    car.position.set(22,1.4,0);
+    car.userData={type:'elevator-car',animDir:1};
+    scene.add(car);
+    window.MallApp.Scene._elevatorCar=car;
+  }
+
+  // ── Atrium ───────────────────────────────────────────────────
+  function buildAtrium() {
+    const FH=window.MallApp.Data.FLOOR_HEIGHT;
+    [[-29,-29],[29,-29],[-29,29],[29,29]].forEach(([px,pz])=>{
+      const p=new THREE.Mesh(
+        new THREE.CylinderGeometry(0.55,0.55,FH*3,10),
+        new THREE.MeshStandardMaterial({color:0x233048,metalness:0.85,roughness:0.15,transparent:true,opacity:0.7})
+      );
+      p.position.set(px,FH*1.5,pz); p.castShadow=true; scene.add(p);
+    });
+    const roof=new THREE.Mesh(
+      new THREE.BoxGeometry(68,0.12,68),
+      new THREE.MeshStandardMaterial({color:0x1a2540,metalness:0.4,roughness:0.08,transparent:true,opacity:0.2})
+    );
+    roof.position.y=FH*3+0.06; scene.add(roof);
+    const sky=new THREE.Mesh(
+      new THREE.BoxGeometry(20,0.04,20),
+      new THREE.MeshStandardMaterial({color:0x4f9eff,emissive:0x4f9eff,emissiveIntensity:0.22,transparent:true,opacity:0.12})
+    );
+    sky.position.set(0,FH*3+0.08,0); scene.add(sky);
+  }
+
+  // ── Sprite helper ────────────────────────────────────────────
+  function makeTextSprite(text,opts={}){
+    const fs=opts.fontSize||22, col=opts.color||'#ffffff';
+    const c=document.createElement('canvas'); c.width=320; c.height=64;
+    const ctx=c.getContext('2d');
+    ctx.clearRect(0,0,320,64);
+    ctx.font=`500 ${fs}px Space Grotesk, sans-serif`;
+    ctx.fillStyle=col; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(text,160,32);
+    return new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthTest:false}));
+  }
+
+  // ── Orbit controls ───────────────────────────────────────────
+  function setupOrbitControls(){
+    let drag=false,right=false,lx=0,ly=0;
+    let sph={r:85,theta:Math.PI/4.5,phi:Math.PI/4};
+    let tgt=new THREE.Vector3(0,5,0);
+    const cv=renderer.domElement;
+    function upd(){
+      const {r,theta,phi}=sph;
+      camera.position.set(tgt.x+r*Math.sin(phi)*Math.sin(theta),tgt.y+r*Math.cos(phi),tgt.z+r*Math.sin(phi)*Math.cos(theta));
+      camera.lookAt(tgt);
+      const n=document.getElementById('compass-needle');
+      if(n) n.style.transform=`rotate(${-theta}rad)`;
+    }
+    cv.addEventListener('mousedown',e=>{drag=true;right=e.button===2;lx=e.clientX;ly=e.clientY;});
+    cv.addEventListener('contextmenu',e=>e.preventDefault());
+    window.addEventListener('mouseup',()=>{drag=false;});
+    window.addEventListener('mousemove',e=>{
+      if(!drag) return;
+      const dx=e.clientX-lx,dy=e.clientY-ly; lx=e.clientX;ly=e.clientY;
+      if(right){
+        const r=new THREE.Vector3(),fwd=new THREE.Vector3();
+        camera.getWorldDirection(fwd); r.crossVectors(fwd,camera.up).normalize();
+        tgt.addScaledVector(r,-dx*0.05); tgt.y+=dy*0.05;
+      } else {
+        sph.theta-=dx*0.007;
+        sph.phi=Math.max(0.08,Math.min(Math.PI*0.47,sph.phi+dy*0.007));
+      }
+      upd();
+    });
+    cv.addEventListener('wheel',e=>{sph.r=Math.max(12,Math.min(130,sph.r+e.deltaY*0.06));upd();e.preventDefault();},{passive:false});
+    let lt=null;
+    cv.addEventListener('touchstart',e=>{if(e.touches.length===1)lt={x:e.touches[0].clientX,y:e.touches[0].clientY};},{passive:true});
+    cv.addEventListener('touchmove',e=>{
+      if(e.touches.length===1&&lt){
+        const dx=e.touches[0].clientX-lt.x,dy=e.touches[0].clientY-lt.y;
+        sph.theta-=dx*0.01; sph.phi=Math.max(0.08,Math.min(Math.PI*0.47,sph.phi+dy*0.01));
+        lt={x:e.touches[0].clientX,y:e.touches[0].clientY}; upd();
+      }
+    },{passive:true});
+    window.MallApp.Scene._updateCamera=upd;
+    window.MallApp.Scene._spherical=sph;
+    window.MallApp.Scene._target=tgt;
+    upd();
+  }
+
+  // ── Events ───────────────────────────────────────────────────
+  function setupEvents(canvas){
+    const tt=document.getElementById('tooltip');
+    const ttN=document.getElementById('tt-name'),ttF=document.getElementById('tt-floor');
+    canvas.addEventListener('mousemove',e=>{
+      const rect=canvas.getBoundingClientRect();
+      mouse.x=((e.clientX-rect.left)/rect.width)*2-1;
+      mouse.y=-((e.clientY-rect.top)/rect.height)*2+1;
+      raycaster.setFromCamera(mouse,camera);
+      const hits=raycaster.intersectObjects(shopMeshes,true).filter(h=>h.object.parent&&h.object.parent.userData.type==='shop');
+      if(hits.length>0){
+        const grp=hits[0].object.parent;
+        if(hoveredMesh!==grp){
+          if(hoveredMesh&&hoveredMesh!==selectedMesh) unhighlightMesh(hoveredMesh);
+          hoveredMesh=grp;
+          if(grp!==selectedMesh) highlightMesh(grp,'hover');
+          canvas.style.cursor='pointer';
         }
-        tooltip.style.left = (e.clientX - rect.left + 14) + 'px';
-        tooltip.style.top = (e.clientY - rect.top - 10) + 'px';
-        ttName.textContent = grp.userData.icon + ' ' + grp.userData.name;
-        const floorNames = ['Ground Floor', 'Floor 1', 'Floor 2'];
-        ttFloor.textContent = floorNames[grp.userData.floor] + ' · ' + grp.userData.id;
-        tooltip.classList.add('visible');
+        tt.style.left=(e.clientX-rect.left+14)+'px'; tt.style.top=(e.clientY-rect.top-10)+'px';
+        ttN.textContent=grp.userData.icon+' '+grp.userData.name;
+        ttF.textContent=['Ground Floor','Floor 1','Floor 2'][grp.userData.floor]+' · '+grp.userData.id;
+        tt.classList.add('visible');
       } else {
-        if (hoveredMesh && hoveredMesh !== selectedMesh) { unhighlightMesh(hoveredMesh); hoveredMesh = null; }
-        canvas.style.cursor = 'default';
-        tooltip.classList.remove('visible');
+        if(hoveredMesh&&hoveredMesh!==selectedMesh){unhighlightMesh(hoveredMesh);hoveredMesh=null;}
+        canvas.style.cursor='default'; tt.classList.remove('visible');
       }
     });
-
-    canvas.addEventListener('click', e => {
-      raycaster.setFromCamera(mouse, camera);
-      const hits = raycaster.intersectObjects(shopMeshes, true).filter(h => h.object.parent && h.object.parent.userData.type === 'shop');
-      if (hits.length > 0) {
-        const grp = hits[0].object.parent;
-        selectShop(grp);
-      }
+    canvas.addEventListener('click',()=>{
+      raycaster.setFromCamera(mouse,camera);
+      const hits=raycaster.intersectObjects(shopMeshes,true).filter(h=>h.object.parent&&h.object.parent.userData.type==='shop');
+      if(hits.length>0) selectShop(hits[0].object.parent);
     });
   }
 
-  function highlightMesh(grp, mode) {
-    const mesh = grp.userData.mainMesh;
-    if (!mesh) return;
-    if (mode === 'selected') {
-      mesh.material.emissiveIntensity = 0.35;
-      mesh.material.opacity = 1;
-      mesh.scale.set(1, 1.06, 1);
-    } else {
-      mesh.material.emissiveIntensity = 0.2;
-    }
+  function highlightMesh(grp,mode){
+    const m=grp.userData.mainMesh; if(!m) return;
+    if(mode==='selected'){m.material.emissiveIntensity=0.42;m.material.opacity=1;m.scale.set(1,1.06,1);}
+    else{m.material.emissiveIntensity=0.24;}
+  }
+  function unhighlightMesh(grp){
+    const m=grp.userData.mainMesh; if(!m) return;
+    m.material.emissiveIntensity=0.07;m.material.opacity=0.9;m.scale.set(1,1,1);
+  }
+  function selectShop(grp){
+    if(selectedMesh&&selectedMesh!==grp) unhighlightMesh(selectedMesh);
+    selectedMesh=grp; highlightMesh(grp,'selected');
+    window.MallApp.Info.show(grp.userData);
+    document.querySelectorAll('.poi-item').forEach(el=>el.classList.toggle('selected',el.dataset.id===grp.userData.id));
+    document.getElementById('stat-floor').textContent=['G','1','2'][grp.userData.floor];
+    window.MallApp.RouteUI&&window.MallApp.RouteUI.onShopSelect(grp.userData);
   }
 
-  function unhighlightMesh(grp) {
-    const mesh = grp.userData.mainMesh;
-    if (!mesh) return;
-    mesh.material.emissiveIntensity = 0.05;
-    mesh.material.opacity = 0.85;
-    mesh.scale.set(1, 1, 1);
-  }
-
-  function selectShop(grp) {
-    if (selectedMesh && selectedMesh !== grp) { unhighlightMesh(selectedMesh); }
-    selectedMesh = grp;
-    highlightMesh(grp, 'selected');
-
-    // Update sidebar
-    MallApp.Info.show(grp.userData);
-
-    // Update POI list highlight
-    document.querySelectorAll('.poi-item').forEach(el => {
-      el.classList.toggle('selected', el.dataset.id === grp.userData.id);
-    });
-
-    document.getElementById('stat-floor').textContent = ['G','1','2'][grp.userData.floor];
-  }
-
-  function animate() {
-    animFrameId = requestAnimationFrame(animate);
-
-    // Auto rotate
-    if (autoRotate && MallApp.Scene._spherical) {
-      MallApp.Scene._spherical.theta += 0.003;
-      MallApp.Scene._updateCamera();
+  // ── Animate ──────────────────────────────────────────────────
+  function animate(now=0){
+    requestAnimationFrame(animate);
+    const dt=Math.min((now-lastTime)/1000,0.05); lastTime=now;
+    if(autoRotate&&window.MallApp.Scene._spherical){window.MallApp.Scene._spherical.theta+=0.003;window.MallApp.Scene._updateCamera();}
+    if(window.MallApp.Scene._elevatorCar){
+      const car=window.MallApp.Scene._elevatorCar,FH=window.MallApp.Data.FLOOR_HEIGHT;
+      car.position.y+=car.userData.animDir*0.025;
+      if(car.position.y>=FH*3-1.5) car.userData.animDir=-1;
+      if(car.position.y<=1.4)      car.userData.animDir= 1;
     }
-
-    // Animate elevator
-    if (MallApp.Scene._elevatorCar) {
-      const car = MallApp.Scene._elevatorCar;
-      const FH = MallApp.Data.FLOOR_HEIGHT;
-      car.position.y += car.userData.animDir * 0.02;
-      if (car.position.y >= FH * 3 - 1.4) car.userData.animDir = -1;
-      if (car.position.y <= 1.4) car.userData.animDir = 1;
-    }
-
-    renderer.render(scene, camera);
+    if(window.MallApp.RoutePath) window.MallApp.RoutePath.tick(dt);
+    renderer.render(scene,camera);
     drawMinimap();
   }
 
-  function drawMinimap() {
-    const canvas = document.getElementById('minimap-canvas');
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    const W = 140, H = 110;
-    ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#0a0c12';
-    ctx.fillRect(0, 0, W, H);
-
-    const scale = 2.2;
-    const cx = W / 2, cy = H / 2;
-
-    // Draw floor
-    ctx.fillStyle = '#1a1e2a';
-    ctx.fillRect(cx - 31*scale/2, cy - 31*scale/2, 31*scale, 31*scale);
-
-    // Corridors
-    ctx.fillStyle = '#2a2f42';
-    ctx.fillRect(cx - 4*scale, cy - 26*scale, 8*scale, 52*scale);
-    ctx.fillRect(cx - 16*scale, cy - 4*scale, 32*scale, 8*scale);
-
-    // Shops
-    MallApp.Data.shops.forEach(s => {
-      if (currentFloorFilter !== 'all' && s.floor !== currentFloorFilter) return;
-      if (s.category === 'amenity' && s.area === 0) return;
-      const mx = cx + s.x * scale / 3.5;
-      const my = cy + s.z * scale / 3.5;
-      const col = s.color;
-      ctx.fillStyle = col + '99';
-      ctx.fillRect(mx - 1.5, my - 1.5, 3, 3);
+  // ── Minimap ──────────────────────────────────────────────────
+  function drawMinimap(){
+    const cv=document.getElementById('minimap-canvas'); if(!cv) return;
+    const ctx=cv.getContext('2d'),W=140,H=110;
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle='#070910'; ctx.fillRect(0,0,W,H);
+    const sc=1.75,cx=W/2,cy=H/2;
+    ctx.fillStyle='#111520'; ctx.fillRect(cx-30*sc,cy-30*sc,60*sc,60*sc);
+    // corridors
+    ctx.fillStyle='#1e2840';
+    ctx.fillRect(cx-4*sc,cy-30*sc,8*sc,60*sc);  // NS
+    ctx.fillRect(cx-30*sc,cy-4*sc,60*sc,8*sc);  // EW
+    ctx.fillRect(cx-26*sc,cy-30*sc,8*sc,60*sc); // west ring
+    ctx.fillRect(cx+18*sc,cy-30*sc,8*sc,60*sc); // east ring
+    ctx.fillRect(cx-30*sc,cy-26*sc,60*sc,8*sc); // north ring
+    ctx.fillRect(cx-30*sc,cy+18*sc,60*sc,8*sc); // south ring
+    // shops
+    window.MallApp.Data.shops.forEach(s=>{
+      if(currentFloorFilter!=='all'&&s.floor!==currentFloorFilter) return;
+      if(s.area===0) return;
+      ctx.fillStyle=s.color+'cc';
+      ctx.fillRect(cx+s.x*sc-(s.w||8)*sc/2,cy+s.z*sc-(s.d||8)*sc/2,(s.w||8)*sc,(s.d||8)*sc);
     });
-
-    // Camera frustum indicator
-    if (MallApp.Scene._spherical) {
-      const t = MallApp.Scene._spherical.theta;
-      ctx.strokeStyle = '#4f9eff88';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + Math.sin(t + 0.5) * 20, cy + Math.cos(t + 0.5) * 20);
-      ctx.lineTo(cx + Math.sin(t - 0.5) * 20, cy + Math.cos(t - 0.5) * 20);
-      ctx.closePath();
-      ctx.stroke();
+    if(window.MallApp.Scene._spherical){
+      const t=window.MallApp.Scene._spherical.theta;
+      ctx.strokeStyle='#4f9effaa'; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(cx,cy);
+      ctx.lineTo(cx+Math.sin(t+0.4)*20,cy+Math.cos(t+0.4)*20);
+      ctx.lineTo(cx+Math.sin(t-0.4)*20,cy+Math.cos(t-0.4)*20);
+      ctx.closePath(); ctx.stroke();
     }
   }
 
-  function updateUI() {
-    const counts = { 0: 0, 1: 0, 2: 0 };
-    const catCounts = { retail: 0, food: 0, service: 0, amenity: 0, corridor: 0 };
-
-    MallApp.Data.shops.forEach(s => {
-      if (s.area > 0) { counts[s.floor]++; catCounts[s.category]++; }
-    });
-
-    document.getElementById('fc-0').textContent = counts[0];
-    document.getElementById('fc-1').textContent = counts[1];
-    document.getElementById('fc-2').textContent = counts[2];
-    document.getElementById('lc-retail').textContent = catCounts.retail;
-    document.getElementById('lc-food').textContent = catCounts.food;
-    document.getElementById('lc-service').textContent = catCounts.service;
-    document.getElementById('lc-amenity').textContent = catCounts.amenity;
-    document.getElementById('lc-corridor').textContent = MallApp.Data.corridors.length;
-
-    const total = Object.values(counts).reduce((a,b)=>a+b,0);
-    document.getElementById('stat-shops').textContent = total - 3; // exclude entrances
-    document.getElementById('stat-pois').textContent = total;
-
+  // ── UI ───────────────────────────────────────────────────────
+  function updateUI(){
+    const counts={0:0,1:0,2:0},cats={retail:0,food:0,service:0,amenity:0};
+    window.MallApp.Data.shops.forEach(s=>{if(s.area>0){counts[s.floor]++;cats[s.category]++;}});
+    ['0','1','2'].forEach(f=>document.getElementById('fc-'+f).textContent=counts[f]);
+    document.getElementById('lc-retail').textContent  =cats.retail;
+    document.getElementById('lc-food').textContent    =cats.food;
+    document.getElementById('lc-service').textContent =cats.service;
+    document.getElementById('lc-amenity').textContent =cats.amenity;
+    document.getElementById('lc-corridor').textContent=window.MallApp.Data.corridors.length;
+    const tot=Object.values(counts).reduce((a,b)=>a+b,0);
+    document.getElementById('stat-shops').textContent=tot;
+    document.getElementById('stat-pois').textContent =tot;
     buildPOIList();
   }
 
-  function buildPOIList() {
-    const container = document.getElementById('poi-list');
-    const byFloor = {
-      2: MallApp.Data.shops.filter(s => s.floor === 2 && s.area > 0),
-      1: MallApp.Data.shops.filter(s => s.floor === 1 && s.area > 0),
-      0: MallApp.Data.shops.filter(s => s.floor === 0 && s.area > 0)
-    };
-    const floorNames = { 2: 'Floor 2', 1: 'Floor 1', 0: 'Ground Floor' };
-    let html = '';
-    [2, 1, 0].forEach(f => {
-      html += `<div class="poi-group-header">${floorNames[f]}</div>`;
-      byFloor[f].forEach(s => {
-        html += `<div class="poi-item" data-id="${s.id}" onclick="MallApp.Scene.focusById('${s.id}')">
+  function buildPOIList(){
+    const c=document.getElementById('poi-list'),nm={2:'Floor 2',1:'Floor 1',0:'Ground Floor'};
+    let html='';
+    [2,1,0].forEach(f=>{
+      html+=`<div class="poi-group-header">${nm[f]}</div>`;
+      window.MallApp.Data.shops.filter(s=>s.floor===f&&s.area>0).forEach(s=>{
+        html+=`<div class="poi-item" data-id="${s.id}" onclick="window.MallApp.Scene.focusById('${s.id}')">
           <div class="poi-icon" style="background:${s.color}22;color:${s.color}">${s.icon}</div>
-          <span>${s.name}</span>
-          <span class="poi-floor">${s.id}</span>
-        </div>`;
+          <span>${s.name}</span><span class="poi-floor">${s.id}</span></div>`;
       });
     });
-    container.innerHTML = html;
+    c.innerHTML=html;
   }
 
-  function focusById(id) {
-    const grp = shopMeshes.find(m => m.userData.id === id);
-    if (!grp) return;
-    const sp = MallApp.Scene._spherical, tgt = MallApp.Scene._target;
-    tgt.set(grp.userData.x, grp.userData.y + 2, grp.userData.z);
-    sp.r = 25;
-    MallApp.Scene._updateCamera();
-    selectShop(grp);
+  function focusById(id){
+    const grp=shopMeshes.find(m=>m.userData.id===id); if(!grp) return;
+    window.MallApp.Scene._target.set(grp.userData.x,grp.userData.y+3,grp.userData.z);
+    window.MallApp.Scene._spherical.r=30;
+    window.MallApp.Scene._updateCamera(); selectShop(grp);
   }
 
-  function setFloorFilter(floor) {
-    currentFloorFilter = floor;
-    shopMeshes.forEach(m => {
-      const f = m.userData.floor;
-      if (floor === 'all') { m.visible = true; }
-      else { m.visible = f === floor; }
+  function setFloorFilter(floor){
+    currentFloorFilter=floor;
+    shopMeshes.forEach(m=>{m.visible=floor==='all'||m.userData.floor===floor;});
+    corridorMeshes.forEach(m=>{m.visible=floor==='all'||m.userData.floor===floor;});
+    networkLines.forEach(m=>{m.visible=floor==='all'||m.userData.floor===floor;});
+    floorPlates.forEach((m,i)=>{
+      m.visible=floor==='all'||i<=floor;
+      m.material.opacity=(floor==='all'||i===floor)?0.98:0.22;
     });
-    corridorMeshes.forEach(m => {
-      if (floor === 'all') { m.visible = true; }
-      else { m.visible = m.userData.floor === floor; }
-    });
-    floorPlates.forEach((m, i) => {
-      if (floor === 'all') { m.visible = true; m.material.opacity = 0.95; }
-      else { m.visible = i <= floor; m.material.opacity = i === floor ? 0.95 : 0.3; }
-    });
-    labelSprites.filter(s => s.userData.type === 'floor-label').forEach(s => {
-      s.visible = floor === 'all' || s.userData.floor === floor;
-    });
-    document.querySelectorAll('.floor-btn').forEach(b => {
-      b.classList.toggle('active', String(b.dataset.floor) === String(floor));
-    });
-    document.getElementById('minimap-floor').textContent = floor === 'all' ? 'ALL' : floor === 0 ? 'GF' : 'F' + floor;
+    document.querySelectorAll('.floor-btn').forEach(b=>b.classList.toggle('active',String(b.dataset.floor)===String(floor)));
+    document.getElementById('minimap-floor').textContent=floor==='all'?'ALL':floor===0?'GF':'F'+floor;
   }
 
-  function setLabelsVisible(v) { labelSprites.forEach(s => { s.visible = v; }); }
-  function setCorridorsVisible(v) { corridorMeshes.forEach(m => { m.visible = v; }); }
-  function setWireframe(v) { shopMeshes.forEach(g => { if (g.userData.mainMesh) g.userData.mainMesh.material.wireframe = v; }); }
-
-  function setExploded(v) {
-    exploded = v;
-    const FH = MallApp.Data.FLOOR_HEIGHT;
-    const offset = v ? FH * 0.7 : 0;
-    shopMeshes.forEach(m => {
-      const base = ORIGINAL_Y[m.userData.id] || 0;
-      m.position.y = base + m.userData.floor * offset;
-    });
-    floorPlates.forEach((mesh, i) => {
-      mesh.position.y = i * FH + (v ? i * offset : 0) - 0.15;
-    });
+  function setLabelsVisible(v)   {labelSprites.forEach(s=>{s.visible=v;});}
+  function setCorridorsVisible(v){corridorMeshes.forEach(m=>{m.visible=v;});}
+  function setNetworkVisible(v)  {networkLines.forEach(m=>{m.visible=v;});}
+  function setWireframe(v)       {shopMeshes.forEach(g=>{if(g.userData.mainMesh)g.userData.mainMesh.material.wireframe=v;});}
+  function setExploded(v){
+    const FH=window.MallApp.Data.FLOOR_HEIGHT,off=v?FH*0.65:0;
+    shopMeshes.forEach(m=>{m.position.y=(ORIGINAL_Y[m.userData.id]||0)+m.userData.floor*off;});
+    floorPlates.forEach((m,i)=>{m.position.y=i*FH+(v?i*off:0)-0.14;});
   }
+  function toggleAutoRotate(){autoRotate=!autoRotate;document.getElementById('btn-animate').classList.toggle('active',autoRotate);}
 
-  function toggleAutoRotate() {
-    autoRotate = !autoRotate;
-    document.getElementById('btn-animate').classList.toggle('active', autoRotate);
-  }
-
-  function resize() {
-    const c = renderer.domElement;
-    const w = c.clientWidth, h = c.clientHeight;
-    camera.aspect = w / h;
+  window.addEventListener('resize',()=>{
+    const c=renderer.domElement;
+    camera.aspect=c.clientWidth/c.clientHeight;
     camera.updateProjectionMatrix();
-    renderer.setSize(w, h);
-  }
-
-  window.addEventListener('resize', resize);
+    renderer.setSize(c.clientWidth,c.clientHeight);
+  });
 
   return {
-    init, focusById, setFloorFilter, setLabelsVisible, setCorridorsVisible,
-    setWireframe, setExploded, toggleAutoRotate,
-    getCamera: () => camera,
-    getSpherical: () => MallApp.Scene._spherical,
-    getTarget: () => MallApp.Scene._target,
-    updateCam: () => MallApp.Scene._updateCamera()
+    init,focusById,setFloorFilter,setLabelsVisible,setCorridorsVisible,
+    setNetworkVisible,setWireframe,setExploded,toggleAutoRotate,
+    getCamera:()=>camera,
+    getSpherical:()=>window.MallApp.Scene._spherical,
+    getTarget:()=>window.MallApp.Scene._target,
+    updateCam:()=>window.MallApp.Scene._updateCamera(),
   };
 })();
 
 // ── INFO PANEL ─────────────────────────────────────────────────
-MallApp.Info = (() => {
-  let current = null;
-
-  function show(data) {
-    current = data;
-    const panel = document.getElementById('right-panel');
-    panel.classList.remove('hidden');
-    const floorNames = ['Ground Floor', 'Floor 1', 'Floor 2'];
-    const typeNames = { retail: '🛍️ Retail', food: '🍽️ Food & Dining', service: '⚙️ Service', amenity: '🏛️ Amenity' };
-
-    document.getElementById('info-type').textContent = typeNames[data.category] || data.category;
-    document.getElementById('info-type').style.color = data.color;
-    document.getElementById('info-name').textContent = data.icon + ' ' + data.name;
-    document.getElementById('info-floor').textContent = floorNames[data.floor];
-    document.getElementById('meta-cat').textContent = data.category;
-    document.getElementById('meta-floor').textContent = floorNames[data.floor];
-    document.getElementById('meta-id').textContent = data.id;
-    document.getElementById('meta-area').textContent = data.area > 0 ? data.area : 'N/A';
-    document.getElementById('coord-x').textContent = data.x.toFixed(1);
-    document.getElementById('coord-y').textContent = data.y.toFixed(1);
-    document.getElementById('coord-z').textContent = data.z.toFixed(1);
-    buildNearby(data);
-  }
-
-  function buildNearby(data) {
-    const nearby = MallApp.Data.shops
-      .filter(s => s.id !== data.id && s.floor === data.floor && s.area > 0)
-      .map(s => ({ ...s, dist: Math.sqrt((s.x-data.x)**2 + (s.z-data.z)**2) }))
-      .sort((a,b) => a.dist - b.dist)
-      .slice(0, 5);
-    const html = nearby.map(s => `
-      <div class="poi-item" onclick="MallApp.Scene.focusById('${s.id}')">
+window.MallApp.Info=(()=>{
+  let cur=null;
+  const FN=['Ground Floor','Floor 1','Floor 2'];
+  const TN={retail:'🛍️ Retail',food:'🍽️ Food & Dining',service:'⚙️ Service',amenity:'🏛️ Amenity'};
+  function show(d){
+    cur=d;
+    document.getElementById('right-panel').classList.remove('hidden');
+    document.getElementById('info-type').textContent=TN[d.category]||d.category;
+    document.getElementById('info-type').style.color=d.color;
+    document.getElementById('info-name').textContent=d.icon+' '+d.name;
+    document.getElementById('info-floor').textContent=FN[d.floor];
+    document.getElementById('meta-cat').textContent=d.category;
+    document.getElementById('meta-floor').textContent=FN[d.floor];
+    document.getElementById('meta-id').textContent=d.id;
+    document.getElementById('meta-area').textContent=d.area>0?d.area:'N/A';
+    document.getElementById('coord-x').textContent=d.x.toFixed(1);
+    document.getElementById('coord-y').textContent=d.y.toFixed(1);
+    document.getElementById('coord-z').textContent=d.z.toFixed(1);
+    const nearby=window.MallApp.Data.shops
+      .filter(s=>s.id!==d.id&&s.floor===d.floor&&s.area>0)
+      .map(s=>({...s,dist:Math.sqrt((s.x-d.x)**2+(s.z-d.z)**2)}))
+      .sort((a,b)=>a.dist-b.dist).slice(0,5);
+    document.getElementById('nearby-list').innerHTML=nearby.map(s=>`
+      <div class="poi-item" onclick="window.MallApp.Scene.focusById('${s.id}')">
         <div class="poi-icon" style="background:${s.color}22;color:${s.color}">${s.icon}</div>
-        <span>${s.name}</span>
-        <span class="poi-floor">${s.dist.toFixed(0)}m</span>
-      </div>`).join('');
-    document.getElementById('nearby-list').innerHTML = html;
+        <span>${s.name}</span><span class="poi-floor">${s.dist.toFixed(0)}m</span></div>`).join('');
   }
-
-  function close() {
-    document.getElementById('right-panel').classList.add('hidden');
-    current = null;
-  }
-
-  function focusSelected() {
-    if (current) MallApp.Scene.focusById(current.id);
-  }
-
-  function copyCoords() {
-    if (!current) return;
-    const txt = `{ id: "${current.id}", x: ${current.x}, y: ${current.y}, z: ${current.z}, floor: ${current.floor} }`;
-    navigator.clipboard.writeText(txt).then(() => {
-      const btn = document.querySelector('.action-btn:nth-child(3)');
-      const orig = btn.textContent;
-      btn.textContent = '✅ Copied!';
-      setTimeout(() => btn.textContent = orig, 1500);
+  function close(){document.getElementById('right-panel').classList.add('hidden');cur=null;}
+  function focusSelected(){if(cur)window.MallApp.Scene.focusById(cur.id);}
+  function copyCoords(){
+    if(!cur) return;
+    navigator.clipboard.writeText(`{id:"${cur.id}",x:${cur.x},y:${cur.y},z:${cur.z},floor:${cur.floor}}`).then(()=>{
+      const b=document.querySelector('.action-btn:nth-child(3)'),o=b.textContent;
+      b.textContent='✅ Copied!';setTimeout(()=>b.textContent=o,1500);
     });
   }
-
-  return { show, close, focusSelected, copyCoords };
+  return{show,close,focusSelected,copyCoords};
 })();
 
-// ── FLOOR SELECTOR ─────────────────────────────────────────────
-MallApp.FloorSelector = (() => {
-  function select(floor) {
-    const f = floor === 'all' ? 'all' : parseInt(floor);
-    MallApp.Scene.setFloorFilter(f);
+// ── GLOBAL HELPERS ─────────────────────────────────────────────
+window.MallApp.FloorSelector={select:f=>window.MallApp.Scene.setFloorFilter(f==='all'?'all':parseInt(f))};
+window.MallApp.Legend={filter:()=>{}};
+window.MallApp.Visibility={
+  toggle(key,el){
+    el.classList.toggle('on');const on=el.classList.contains('on');
+    if(key==='labels')    window.MallApp.Scene.setLabelsVisible(on);
+    if(key==='corridors') window.MallApp.Scene.setCorridorsVisible(on);
+    if(key==='network')   window.MallApp.Scene.setNetworkVisible(on);
+    if(key==='wireframe') window.MallApp.Scene.setWireframe(on);
   }
-  return { select };
+};
+window.MallApp.Camera={
+  zoomIn() {const s=window.MallApp.Scene.getSpherical();if(s){s.r=Math.max(12,s.r-10);window.MallApp.Scene.updateCam();}},
+  zoomOut(){const s=window.MallApp.Scene.getSpherical();if(s){s.r=Math.min(130,s.r+10);window.MallApp.Scene.updateCam();}},
+  resetView(){const s=window.MallApp.Scene.getSpherical(),t=window.MallApp.Scene.getTarget();if(s){s.r=85;s.theta=Math.PI/4.5;s.phi=Math.PI/4;}if(t)t.set(0,5,0);window.MallApp.Scene.updateCam();},
+  topView() {const s=window.MallApp.Scene.getSpherical(),t=window.MallApp.Scene.getTarget();if(s){s.r=98;s.theta=0;s.phi=0.05;}if(t)t.set(0,5,0);window.MallApp.Scene.updateCam();},
+  perspView(){const s=window.MallApp.Scene.getSpherical();if(s){s.theta=Math.PI/5;s.phi=Math.PI/5;s.r=62;}window.MallApp.Scene.updateCam();},
+  resetNorth(){const s=window.MallApp.Scene.getSpherical();if(s){s.theta=0;}window.MallApp.Scene.updateCam();},
+  explodeView(){window.MallApp.Scene.setExploded(document.getElementById('btn-explode').classList.toggle('active'));},
+  toggleAnimation(){window.MallApp.Scene.toggleAutoRotate();},
+};
+
+// ── ROUTE UI ───────────────────────────────────────────────────
+window.MallApp.RouteUI=(()=>{
+  let activeMode='origin';
+  // New shop IDs → graph node IDs (updated for new layout)
+  const S2N={
+    'GF-001':'GF-NW','GF-002':'GF-NW-CAFE','GF-003':'GF-NE','GF-004':'GF-NE-FOOD',
+    'GF-005':'GF-SW','GF-006':'GF-SW-SVC', 'GF-007':'GF-SE','GF-008':'GF-SE-AMN',
+    'GF-009':'GF-INT-CENTER','GF-ESC':'GF-ESC','GF-ELV':'GF-ELV',
+    'F1-001':'F1-NW','F1-002':'F1-NE','F1-003':'F1-SW','F1-004':'F1-SE',
+    'F1-005':'F1-NW-N','F1-006':'F1-NE-N','F1-007':'F1-SW-S','F1-008':'F1-SE-S',
+    'F1-009':'F1-PHARMACY','F1-010':'F1-SW-AMN','F1-011':'F1-SE-AMN',
+    'F1-ESC-D':'F1-ESC-D','F1-ESC-U':'F1-ESC-U','F1-ELV':'F1-ELV',
+    'F2-001':'F2-INT-CENTER','F2-002':'F2-NW','F2-003':'F2-NE',
+    'F2-004':'F2-SW','F2-005':'F2-SE','F2-006':'F2-NW-N','F2-007':'F2-NE-N',
+    'F2-008':'F2-SW-AMN','F2-009':'F2-SE-AMN','F2-010':'F2-SVC-ACCESS',
+    'F2-011':'F2-ELV','F2-ESC':'F2-ESC','F2-ELV':'F2-ELV',
+  };
+  const nf=id=>S2N[id]||id;
+
+  function _hint(t){const e=document.getElementById('route-hint-text');if(e)e.innerHTML=t;}
+  function _btns(){
+    document.querySelectorAll('.route-set-btn').forEach(b=>b.classList.toggle('active',b.dataset.mode===activeMode));
+    _hint(activeMode==='origin'
+      ?'① Click a shop on the map, then press <strong>From</strong>'
+      :'② Click a shop on the map, then press <strong>To</strong>');
+  }
+
+  function onShopSelect(d){
+    const rp=document.getElementById('route-panel');
+    if(!rp||rp.classList.contains('hidden')) return;
+    const el=document.getElementById(activeMode==='origin'?'route-from':'route-to');
+    el.textContent=d.icon+' '+d.name; el.dataset.nodeId=nf(d.id);
+    if(activeMode==='origin'){activeMode='dest';_btns();}
+    _try();
+  }
+
+  function _try(){
+    const f=document.getElementById('route-from'),t=document.getElementById('route-to');
+    if(f.dataset.nodeId&&t.dataset.nodeId) window.MallApp.RoutingService.route(f.dataset.nodeId,t.dataset.nodeId);
+  }
+
+  function openPanel(){document.getElementById('route-panel').classList.remove('hidden');document.getElementById('route-instructions').classList.add('hidden');activeMode='origin';_btns();}
+  function closePanel(){document.getElementById('route-panel').classList.add('hidden');window.MallApp.RoutingService.clearRoute();_reset();}
+  function clearRoute(){window.MallApp.RoutingService.clearRoute();_reset();activeMode='origin';_btns();}
+  function _reset(){
+    ['route-from','route-to'].forEach(id=>{const e=document.getElementById(id);e.textContent='Not set';e.dataset.nodeId='';});
+    document.getElementById('route-instructions').classList.add('hidden');
+  }
+  function setMode(mode){activeMode=mode;_btns();}
+
+  function showRoute(r){
+    document.getElementById('route-instructions').classList.remove('hidden');
+    const d=Math.round(r.totalCost),st=r.instructions.length-1;
+    document.getElementById('route-summary').innerHTML=`<span class="route-dist">${d}m</span> · ${st} steps · ~${Math.max(1,Math.ceil(d/80))} min`;
+    document.getElementById('route-steps').innerHTML=r.instructions.map(s=>`
+      <div class="route-step ${s.type}">
+        <div class="step-icon">${s.icon}</div>
+        <div class="step-body"><div class="step-text">${s.text}</div><div class="step-detail">${s.detail}</div></div>
+      </div>`).join('');
+    _hint('✅ Follow the gold path on the map');
+    const byId=window.MallGraph&&window.MallGraph.Nodes&&window.MallGraph.Nodes.byId;
+    const o=byId?byId[r.originId]:null,dst=byId?byId[r.destId]:null;
+    window.MallApp.Scene.setFloorFilter((o&&dst&&o.floor===dst.floor)?o.floor:'all');
+  }
+
+  function hide(){document.getElementById('route-instructions').classList.add('hidden');}
+  return{onShopSelect,openPanel,closePanel,clearRoute,setMode,showRoute,hide};
 })();
-
-// ── LEGEND ────────────────────────────────────────────────────
-MallApp.Legend = (() => {
-  let current = null;
-  function filter(cat) {
-    if (current === cat) { current = null; MallApp.Scene.setFloorFilter('all'); return; }
-    current = cat;
-    // Future: filter by category
-  }
-  return { filter };
-})();
-
-
-
-
-
-// ── VISIBILITY ────────────────────────────────────────────────
-MallApp.Visibility = (() => {
-  function toggle(key, el) {
-    el.classList.toggle('on');
-    const on = el.classList.contains('on');
-    if (key === 'labels') MallApp.Scene.setLabelsVisible(on);
-    if (key === 'corridors') MallApp.Scene.setCorridorsVisible(on);
-    if (key === 'grid') {
-      // grid is handled inside scene, approximate via window call
-    }
-    if (key === 'wireframe') MallApp.Scene.setWireframe(on);
-  }
-  return { toggle };
-})();
-
-// ── CAMERA CONTROLS ───────────────────────────────────────────
-MallApp.Camera = (() => {
-  function zoomIn() {
-    const sp = MallApp.Scene.getSpherical();
-    if (sp) { sp.r = Math.max(10, sp.r - 8); MallApp.Scene.updateCam(); }
-  }
-  function zoomOut() {
-    const sp = MallApp.Scene.getSpherical();
-    if (sp) { sp.r = Math.min(120, sp.r + 8); MallApp.Scene.updateCam(); }
-  }
-  function resetView() {
-    const sp = MallApp.Scene.getSpherical(), tgt = MallApp.Scene.getTarget();
-    if (sp) { sp.r = 70; sp.theta = Math.PI/4; sp.phi = Math.PI/4; }
-    if (tgt) { tgt.set(0, 5, 0); }
-    MallApp.Scene.updateCam();
-  }
-  function topView() {
-    const sp = MallApp.Scene.getSpherical(), tgt = MallApp.Scene.getTarget();
-    if (sp) { sp.r = 90; sp.theta = 0; sp.phi = 0.05; }
-    if (tgt) { tgt.set(0, 5, 0); }
-    MallApp.Scene.updateCam();
-  }
-  function perspView() {
-    const sp = MallApp.Scene.getSpherical();
-    if (sp) { sp.theta = Math.PI/5; sp.phi = Math.PI/5; sp.r = 55; }
-    MallApp.Scene.updateCam();
-  }
-  function resetNorth() {
-    const sp = MallApp.Scene.getSpherical();
-    if (sp) { sp.theta = 0; }
-    MallApp.Scene.updateCam();
-  }
-  function explodeView() {
-    const btn = document.getElementById('btn-explode');
-    const exploded = btn.classList.toggle('active');
-    MallApp.Scene.setExploded(exploded);
-  }
-  function toggleAnimation() {
-    MallApp.Scene.toggleAutoRotate();
-  }
-  return { zoomIn, zoomOut, resetView, topView, perspView, resetNorth, explodeView, toggleAnimation };
-})();
-
-
-

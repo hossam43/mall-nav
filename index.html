@@ -3,9 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MallNav 3D — Phase 1 Foundation</title>
+<title>MallNav 3D — Phase 2 Routing</title>
 <link rel="stylesheet" href="./style.css">
-<script src="./app.js"></script>
 </head>
 <body class="no-select">
 
@@ -20,8 +19,12 @@
 <!-- TOPBAR -->
 <div id="topbar">
   <div class="logo">🏬 Mall<span>Nav</span></div>
-  <div class="phase-badge">Phase 1 — Foundation</div>
+  <div class="phase-badge">Phase 2 — Corridor Network</div>
   <div class="spacer"></div>
+  <!-- PHASE 2: Route trigger button -->
+  <button class="topbar-route-btn" onclick="MallApp.RouteUI.openPanel()" title="Open routing">
+    🧭 Navigate
+  </button>
   <div class="stats">
     Shops: <span id="stat-shops">0</span> &nbsp;|&nbsp;
     POIs: <span id="stat-pois">0</span> &nbsp;|&nbsp;
@@ -39,18 +42,15 @@
       <div id="floor-selector">
         <button class="floor-btn active" data-floor="2" onclick="MallApp.FloorSelector.select(2)">
           <div class="floor-icon" style="background:rgba(124,92,252,0.15);color:#7c5cfc">F2</div>
-          <span>Floor 2</span>
-          <span class="floor-count" id="fc-2">0</span>
+          <span>Floor 2</span><span class="floor-count" id="fc-2">0</span>
         </button>
         <button class="floor-btn" data-floor="1" onclick="MallApp.FloorSelector.select(1)">
           <div class="floor-icon" style="background:rgba(79,158,255,0.15);color:#4f9eff">F1</div>
-          <span>Floor 1</span>
-          <span class="floor-count" id="fc-1">0</span>
+          <span>Floor 1</span><span class="floor-count" id="fc-1">0</span>
         </button>
         <button class="floor-btn" data-floor="0" onclick="MallApp.FloorSelector.select(0)">
           <div class="floor-icon" style="background:rgba(45,212,191,0.15);color:#2dd4bf">GF</div>
-          <span>Ground Floor</span>
-          <span class="floor-count" id="fc-0">0</span>
+          <span>Ground Floor</span><span class="floor-count" id="fc-0">0</span>
         </button>
         <button class="floor-btn" data-floor="all" onclick="MallApp.FloorSelector.select('all')">
           <div class="floor-icon" style="background:rgba(245,197,66,0.15);color:#f5c542">ALL</div>
@@ -62,36 +62,22 @@
     <div class="panel-section">
       <div class="panel-label">Legend</div>
       <div class="legend-grid">
-        <div class="legend-item" onclick="MallApp.Legend.filter('retail')">
-          <div class="legend-dot" style="background:#4f9eff"></div>Retail
-          <span class="count" id="lc-retail">0</span>
-        </div>
-        <div class="legend-item" onclick="MallApp.Legend.filter('food')">
-          <div class="legend-dot" style="background:#f5c542"></div>Food & Dining
-          <span class="count" id="lc-food">0</span>
-        </div>
-        <div class="legend-item" onclick="MallApp.Legend.filter('service')">
-          <div class="legend-dot" style="background:#7c5cfc"></div>Services
-          <span class="count" id="lc-service">0</span>
-        </div>
-        <div class="legend-item" onclick="MallApp.Legend.filter('amenity')">
-          <div class="legend-dot" style="background:#2dd4bf"></div>Amenities
-          <span class="count" id="lc-amenity">0</span>
-        </div>
-        <div class="legend-item" onclick="MallApp.Legend.filter('corridor')">
-          <div class="legend-dot" style="background:#444860"></div>Corridors
-          <span class="count" id="lc-corridor">0</span>
-        </div>
+        <div class="legend-item"><div class="legend-dot" style="background:#4f9eff"></div>Retail<span class="count" id="lc-retail">0</span></div>
+        <div class="legend-item"><div class="legend-dot" style="background:#f5c542"></div>Food &amp; Dining<span class="count" id="lc-food">0</span></div>
+        <div class="legend-item"><div class="legend-dot" style="background:#7c5cfc"></div>Services<span class="count" id="lc-service">0</span></div>
+        <div class="legend-item"><div class="legend-dot" style="background:#2dd4bf"></div>Amenities<span class="count" id="lc-amenity">0</span></div>
+        <div class="legend-item"><div class="legend-dot" style="background:#444860"></div>Corridors<span class="count" id="lc-corridor">0</span></div>
       </div>
     </div>
 
     <div class="panel-section">
       <div class="panel-label">Visibility</div>
       <div class="toggle-list">
-        <div class="toggle-row">Labels <div class="toggle-switch on" id="tog-labels" onclick="MallApp.Visibility.toggle('labels',this)"></div></div>
-        <div class="toggle-row">Corridors <div class="toggle-switch on" id="tog-corridors" onclick="MallApp.Visibility.toggle('corridors',this)"></div></div>
-        <div class="toggle-row">Grid <div class="toggle-switch" id="tog-grid" onclick="MallApp.Visibility.toggle('grid',this)"></div></div>
-        <div class="toggle-row">Wireframe <div class="toggle-switch" id="tog-wire" onclick="MallApp.Visibility.toggle('wireframe',this)"></div></div>
+        <div class="toggle-row">Labels <div class="toggle-switch on" onclick="MallApp.Visibility.toggle('labels',this)"></div></div>
+        <div class="toggle-row">Corridors <div class="toggle-switch on" onclick="MallApp.Visibility.toggle('corridors',this)"></div></div>
+        <div class="toggle-row">Grid <div class="toggle-switch" onclick="MallApp.Visibility.toggle('grid',this)"></div></div>
+        <div class="toggle-row">Network <div class="toggle-switch on" onclick="MallApp.Visibility.toggle('network',this)"></div></div>
+        <div class="toggle-row">Wireframe <div class="toggle-switch" onclick="MallApp.Visibility.toggle('wireframe',this)"></div></div>
       </div>
     </div>
 
@@ -108,6 +94,41 @@
       <span id="search-icon">🔍</span>
       <input id="search-input" type="text" placeholder="Search shops, amenities..." autocomplete="off">
       <div id="search-results"></div>
+    </div>
+
+    <!-- PHASE 2: Route panel — bottom-left, non-blocking -->
+    <div id="route-panel" class="hidden">
+      <div class="route-panel-header">
+        <span>🧭 Navigate</span>
+        <button class="route-close-btn" onclick="MallApp.RouteUI.closePanel()" title="Close">✕</button>
+      </div>
+
+      <!-- Step indicator -->
+      <div id="route-hint" class="route-hint">
+        <span id="route-hint-text">① Click any shop on the map to set your <strong>starting point</strong></span>
+      </div>
+
+      <!-- From / To rows with inline set buttons -->
+      <div class="route-field-row">
+        <div class="route-field-dot dot-green"></div>
+        <div class="route-field-value" id="route-from" data-node-id="">Not set</div>
+        <button class="route-set-btn" onclick="MallApp.RouteUI.setMode('origin')" data-mode="origin" title="Click map then press this">From</button>
+      </div>
+      <div class="route-connector-line"></div>
+      <div class="route-field-row">
+        <div class="route-field-dot dot-red"></div>
+        <div class="route-field-value" id="route-to" data-node-id="">Not set</div>
+        <button class="route-set-btn" onclick="MallApp.RouteUI.setMode('dest')" data-mode="dest" title="Click map then press this">To</button>
+      </div>
+
+      <div id="route-error" class="route-error-msg hidden"></div>
+
+      <!-- Step-by-step instructions -->
+      <div id="route-instructions" class="hidden">
+        <div class="route-summary" id="route-summary"></div>
+        <div id="route-steps"></div>
+        <button class="route-clear-btn" onclick="MallApp.RouteUI.clearRoute()">✕ Clear route</button>
+      </div>
     </div>
 
     <!-- Bottom controls -->
@@ -135,7 +156,7 @@
     </div>
 
     <!-- Phase info -->
-    <div id="phase-info">Phase 1 · No routing · No real-time</div>
+    <div id="phase-info">Phase 2 · A* Routing · Indoor GIS</div>
 
     <!-- Tooltip -->
     <div id="tooltip">
@@ -160,7 +181,8 @@
         x: <span id="coord-x">0</span> &nbsp; y: <span id="coord-y">0</span> &nbsp; z: <span id="coord-z">0</span>
       </div>
       <div class="info-actions">
-        <button class="action-btn primary">🧭 Route to here <small style="margin-left:auto;opacity:.5">(Phase 2)</small></button>
+        <!-- PHASE 2: Route to here is now live -->
+        <button class="action-btn primary" onclick="MallApp.RouteUI.openPanel()">🧭 Route to here</button>
         <button class="action-btn" onclick="MallApp.Info.focusSelected()">🎯 Focus camera</button>
         <button class="action-btn" onclick="MallApp.Info.copyCoords()">📋 Copy coordinates</button>
         <button class="action-btn" onclick="MallApp.Info.close()">✕ Close</button>
@@ -173,15 +195,23 @@
   </div>
 </div>
 
+<!-- Three.js CDN -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 
+<!-- PHASE 2: Graph data + routing engine (load before app.js) -->
+<script src="./js/data/nodes.js"></script>
+<script src="./js/data/edges.js"></script>
+<script src="./js/utils/pathFinder.js"></script>
+<script src="./js/services/routingService.js"></script>
+<script src="./js/components/routePath.js"></script>
+
+<!-- Main app (Phase 1 + Phase 2 additions) -->
+<script src="./app.js"></script>
 
 <script>
-
-
 // ── SEARCH ────────────────────────────────────────────────────
 MallApp.Search = (() => {
-  const input = document.getElementById('search-input');
+  const input   = document.getElementById('search-input');
   const results = document.getElementById('search-results');
 
   input.addEventListener('input', () => {
@@ -200,31 +230,25 @@ MallApp.Search = (() => {
     results.classList.add('visible');
   });
 
-  document.addEventListener('click', e => {
-    if (!e.target.closest('#search-box')) results.classList.remove('visible');
-  });
-
-  function clear() {
-    input.value = '';
-    results.classList.remove('visible');
-  }
+  document.addEventListener('click', e => { if (!e.target.closest('#search-box')) results.classList.remove('visible'); });
+  function clear() { input.value = ''; results.classList.remove('visible'); }
   return { clear };
 })();
 
-
-// ── BOOT SEQUENCE ─────────────────────────────────────────────
+// ── BOOT ──────────────────────────────────────────────────────
 (async function boot() {
   const progress = document.getElementById('load-progress');
-  const status = document.getElementById('load-status');
+  const status   = document.getElementById('load-status');
   const steps = [
-    [10, 'Initializing Three.js renderer...'],
-    [25, 'Building floor architecture...'],
-    [45, 'Placing shop units...'],
-    [60, 'Installing escalators & elevators...'],
-    [75, 'Setting up lighting systems...'],
-    [88, 'Configuring navigation controls...'],
-    [96, 'Finalizing scene graph...'],
-    [100, 'Phase 1 ready!']
+    [10,  'Initializing Three.js renderer...'],
+    [25,  'Building floor architecture...'],
+    [40,  'Placing shop units...'],
+    [55,  'Installing escalators & elevators...'],
+    [68,  'Setting up lighting...'],
+    [78,  'Loading graph nodes & edges...'],
+    [88,  'Compiling A* routing engine...'],
+    [95,  'Wiring navigation controls...'],
+    [100, 'Phase 2 ready — routing active!'],
   ];
 
   for (const [p, s] of steps) {
@@ -232,22 +256,16 @@ MallApp.Search = (() => {
     progress.style.width = p + '%';
     status.textContent = s;
   }
-
   await new Promise(r => setTimeout(r, 300));
 
-  // Initialize scene
   const canvas = document.getElementById('three-canvas');
   MallApp.Scene.init(canvas);
-
-  // Select F2 by default
   MallApp.Scene.setFloorFilter(2);
 
-  // Hide loader
   const loader = document.getElementById('loading');
   loader.classList.add('fade');
   setTimeout(() => loader.style.display = 'none', 500);
 })();
-
 </script>
 
 </body>
