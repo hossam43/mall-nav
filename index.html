@@ -509,10 +509,10 @@ map.on('mouseout',  () => { coordEl.textContent = 'Hover map for coordinates'; }
     backdrop-filter:blur(12px); pointer-events:auto;
   `;
   bar.innerHTML = `
-    <button data-floor="0" class="ff-btn ff-active">Ground Floor</button>
-    <button data-floor="1" class="ff-btn">Floor 1</button>
-    <button data-floor="2" class="ff-btn">Floor 2</button>
-    <button data-floor="all" class="ff-btn">All</button>
+  <button data-floor="0" class="ff-btn">Ground Floor</button>
+<button data-floor="1" class="ff-btn">Floor 1</button>
+<button data-floor="2" class="ff-btn ff-active">Floor 2</button>
+
   `;
 
   // Inject button styles
@@ -548,7 +548,7 @@ map.on('mouseout',  () => { coordEl.textContent = 'Hover map for coordinates'; }
 // ═══════════════════════════════════════════════════════════════
 let geojsonData = null;        // full FeatureCollection
 let geojsonLayer = null;       // active L.geoJSON layer
-let currentFloor = '0';        // default: ground floor
+let currentFloor = '2';        // default: ground floor
 
 /** Build popup HTML from feature properties */
 function buildPopup(props) {
@@ -589,14 +589,14 @@ function buildPopup(props) {
 
 /** Render (or re-render) the GeoJSON layer for a given floor */
 function setFloor(floor) {
-  currentFloor = String(floor);
+  if (floor === 'all') return;
+currentFloor = String(floor);
   if (geojsonLayer) { map.removeLayer(geojsonLayer); geojsonLayer = null; }
   if (!geojsonData) return;
 
-  const features = floor === 'all'
-    ? geojsonData.features
-    : geojsonData.features.filter(f => String(f.properties.floor) === currentFloor);
-
+const features = geojsonData.features.filter(
+  f => String(f.properties.floor) === currentFloor
+);
   geojsonLayer = L.geoJSON({ type:'FeatureCollection', features }, {
     style: feature => {
       const col = catColor(feature.properties.category || '');
@@ -646,7 +646,7 @@ fetch('assets/geojson/mall_units.geojson')
     if (statEl) statEl.textContent = data.features.length;
 
     // Render default floor (Ground Floor = "0")
-    setFloor('0');
+    setFloor('2');
   })
   .catch(err => {
     console.warn('mall_units.geojson not loaded:', err.message);
