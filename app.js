@@ -383,16 +383,16 @@ window.MallApp.Scene = (() => {
       );
       p.position.set(px,FH*1.5,pz); p.castShadow=true; scene.add(p);
     });
-    const roof=new THREE.Mesh(
-      new THREE.BoxGeometry(68,0.12,68),
-      new THREE.MeshStandardMaterial({color:0x1a2540,metalness:0.4,roughness:0.08,transparent:true,opacity:0.2})
-    );
-    roof.position.y=FH*3+0.06; scene.add(roof);
-    const sky=new THREE.Mesh(
-      new THREE.BoxGeometry(20,0.04,20),
-      new THREE.MeshStandardMaterial({color:0x4f9eff,emissive:0x4f9eff,emissiveIntensity:0.22,transparent:true,opacity:0.12})
-    );
-    sky.position.set(0,FH*3+0.08,0); scene.add(sky);
+    // const roof=new THREE.Mesh(
+    //   new THREE.BoxGeometry(68,0.12,68),
+    //   new THREE.MeshStandardMaterial({color:0x1a2540,metalness:0.4,roughness:0.08,transparent:true,opacity:0.2})
+    // );
+    // roof.position.y=FH*3+0.06; scene.add(roof);
+    // const sky=new THREE.Mesh(
+    //   new THREE.BoxGeometry(20,0.04,20),
+    //   new THREE.MeshStandardMaterial({color:0x4f9eff,emissive:0x4f9eff,emissiveIntensity:0.22,transparent:true,opacity:0.12})
+    // );
+    // sky.position.set(0,FH*3+0.08,0); scene.add(sky);
   }
 
   // ── Sprite helper ────────────────────────────────────────────

@@ -3,270 +3,898 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MallNav 3D — Phase 2 Routing</title>
-<link rel="stylesheet" href="./style.css">
-</head>
-<body class="no-select">
+<title>MallNav Digital Twin — Kraków Site</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+<link href="https://cesium.com/downloads/cesiumjs/releases/1.114/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg-primary:#0a0c12;--bg-secondary:#10131c;--bg-panel:#13161f;--bg-card:#1a1e2a;--bg-hover:#1f2435;
+  --accent-primary:#4f9eff;--accent-secondary:#7c5cfc;--accent-gold:#f5c542;--accent-teal:#2dd4bf;--accent-coral:#ff6b6b;
+  --text-primary:#f0f2f8;--text-secondary:#8b92a8;--text-muted:#4a5068;
+  --border:rgba(255,255,255,0.07);--border-active:rgba(79,158,255,0.35);
+  --shadow:0 8px 32px rgba(0,0,0,0.45);--shadow-lg:0 16px 48px rgba(0,0,0,0.55);
+  --radius:10px;--radius-lg:14px;--font:'Space Grotesk',sans-serif;--mono:'JetBrains Mono',monospace;
+}
+html,body{font-family:var(--font);background:var(--bg-primary);color:var(--text-primary);min-height:100vh;overflow-x:hidden}
 
-<!-- LOADING SCREEN -->
-<div id="loading">
-  <div class="loading-logo">Mall<span>Nav</span></div>
-  <div class="loading-sub">3D Indoor GIS System</div>
-  <div class="loading-bar"><div class="loading-progress" id="load-progress"></div></div>
-  <div class="loading-status" id="load-status">Initializing Three.js...</div>
-</div>
+/* TOPBAR */
+#topbar{position:fixed;top:0;left:0;right:0;height:52px;background:rgba(10,12,18,0.92);border-bottom:1px solid var(--border);backdrop-filter:blur(18px);display:flex;align-items:center;padding:0 24px;gap:14px;z-index:2000}
+.logo{font-size:15px;font-weight:700;letter-spacing:-0.3px;display:flex;align-items:center;gap:8px}
+.logo span{color:var(--accent-primary)}
+.topbar-badge{font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;background:rgba(79,158,255,0.1);color:var(--accent-primary);border:1px solid rgba(79,158,255,0.25);padding:3px 9px;border-radius:5px}
+.topbar-spacer{flex:1}
+.topbar-coords{font-size:11px;font-family:var(--mono);color:var(--text-muted);display:flex;align-items:center;gap:7px}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--accent-teal);box-shadow:0 0 6px var(--accent-teal);animation:blink 2s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.4;transform:scale(0.7)}}
+.topbar-cta{display:flex;align-items:center;gap:7px;padding:7px 16px;border-radius:8px;border:1px solid rgba(79,158,255,0.35);background:rgba(79,158,255,0.1);color:var(--accent-primary);font-family:var(--font);font-size:12px;font-weight:600;text-decoration:none;cursor:pointer;transition:all 0.15s}
+.topbar-cta:hover{background:rgba(79,158,255,0.2);border-color:rgba(79,158,255,0.6);transform:translateY(-1px)}
+
+/* HERO */
+#hero{padding:100px 32px 40px;max-width:1240px;margin:0 auto;display:grid;grid-template-columns:1fr 220px;align-items:center;gap:40px}
+.hero-text{max-width:700px}
+.eyebrow{display:inline-flex;align-items:center;gap:9px;font-size:11px;font-weight:600;letter-spacing:1.4px;text-transform:uppercase;color:var(--accent-teal);margin-bottom:18px}
+.eyebrow-line{width:22px;height:2px;background:var(--accent-teal);border-radius:2px}
+h1{font-size:clamp(30px,4vw,46px);font-weight:700;letter-spacing:-1.3px;line-height:1.1;margin-bottom:14px}
+h1 em{color:var(--accent-primary);font-style:normal}
+.hero-tagline{font-size:13px;font-weight:500;color:var(--accent-secondary);letter-spacing:0.2px;margin-bottom:16px}
+.hero-desc{font-size:15px;line-height:1.75;color:var(--text-secondary);max-width:560px}
+.stat-col{display:flex;flex-direction:column;gap:10px}
+.stat-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:13px 16px;transition:border-color 0.15s}
+.stat-card:hover{border-color:var(--border-active)}
+.stat-lbl{font-size:9px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px}
+.stat-val{font-size:15px;font-weight:700;font-family:var(--mono)}
+.c-teal{color:var(--accent-teal)}.c-blue{color:var(--accent-primary)}.c-purple{color:var(--accent-secondary)}.c-gold{color:var(--accent-gold)}
+
+/* MAP SECTION */
+#map-wrap{padding:0 32px 36px;max-width:1240px;margin:0 auto}
+.map-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-lg);position:relative}
+.map-bar{display:flex;align-items:center;justify-content:space-between;padding:10px 18px;border-bottom:1px solid var(--border);background:var(--bg-panel);gap:12px;flex-wrap:wrap}
+.map-bar-left{display:flex;align-items:center;gap:12px}
+.map-bar-title{font-size:13px;font-weight:600}
+#cursor-coords{font-size:10px;font-family:var(--mono);color:var(--text-muted);min-width:220px}
+.map-bar-right{display:flex;align-items:center;gap:8px}
+.view-tabs{display:flex;gap:4px;background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:3px}
+.view-tab{padding:5px 14px;border-radius:6px;font-size:11px;font-weight:600;letter-spacing:0.5px;border:none;cursor:pointer;transition:all 0.14s;font-family:var(--font);color:var(--text-muted);background:transparent;display:flex;align-items:center;gap:6px}
+.view-tab.active{background:var(--bg-hover);color:var(--text-primary)}
+.view-tab:hover:not(.active){color:var(--text-secondary)}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:3px 9px;border-radius:20px;border:1px solid}
+.chip-teal{color:var(--accent-teal);background:rgba(45,212,191,0.08);border-color:rgba(45,212,191,0.25)}
+.chip-blue{color:var(--accent-primary);background:rgba(79,158,255,0.08);border-color:rgba(79,158,255,0.25)}
+.chip-dot{width:5px;height:5px;border-radius:50%;background:currentColor}
+
+/* MAP CONTAINERS */
+.map-viewport{position:relative}
+#leaflet-map,#cesium-container{width:100%;height:72vh;min-height:500px}
+#cesium-container{display:none}
+
+/* FLOATING BUTTONS */
+#map-cta{position:absolute;top:12px;right:16px;z-index:500;display:flex;flex-direction:column;gap:8px}
+.map-btn{display:flex;align-items:center;gap:8px;padding:10px 18px;border-radius:var(--radius);border:1px solid;font-family:var(--font);font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap;transition:all 0.17s;box-shadow:var(--shadow);backdrop-filter:blur(14px)}
+.map-btn-primary{background:rgba(79,158,255,0.18);border-color:rgba(79,158,255,0.5);color:var(--accent-primary)}
+.map-btn-primary:hover{background:rgba(79,158,255,0.3);border-color:var(--accent-primary);transform:translateY(-2px);box-shadow:0 12px 32px rgba(79,158,255,0.25)}
+.map-btn-secondary{background:rgba(10,12,18,0.85);border-color:var(--border);color:var(--text-secondary)}
+.map-btn-secondary:hover{background:var(--bg-hover);color:var(--text-primary);border-color:rgba(255,255,255,0.15)}
+
+/* CESIUM OVERLAYS */
+#cesium-overlay{position:absolute;bottom:14px;left:14px;z-index:500;display:none;flex-direction:column;gap:7px}
+.cesium-info-pill{background:rgba(10,12,18,0.88);border:1px solid var(--border);backdrop-filter:blur(12px);border-radius:8px;padding:8px 14px;font-size:11px;color:var(--text-secondary);font-family:var(--mono);display:flex;align-items:center;gap:8px}
+.cesium-info-pill strong{color:var(--accent-teal)}
+#cesium-legend{position:absolute;top:12px;left:14px;z-index:500;display:none;flex-direction:column;gap:5px}
+.legend-pill{background:rgba(10,12,18,0.88);border:1px solid var(--border);backdrop-filter:blur(12px);border-radius:7px;padding:6px 12px;font-size:11px;font-weight:600;display:flex;align-items:center;gap:7px}
+.legend-dot{width:9px;height:9px;border-radius:3px;flex-shrink:0}
+
+/* LEAFLET OVERRIDES */
+.leaflet-container{background:#1a1a1a !important;font-family:var(--font) !important}
+.leaflet-tile-pane{filter:invert(1) hue-rotate(200deg) brightness(0.82) saturate(1.25) contrast(0.95)}
+.leaflet-popup-content-wrapper{background:var(--bg-card) !important;padding:0 !important;border:1px solid var(--border-active) !important;border-radius:var(--radius-lg) !important;box-shadow:var(--shadow-lg) !important;color:var(--text-primary) !important;font-family:var(--font) !important;min-width:270px}
+.leaflet-popup-content{margin:0 !important;width:auto !important}
+.leaflet-popup-tip-container{display:none}
+.leaflet-popup-close-button{color:var(--text-muted) !important;font-size:18px !important;padding:6px 10px !important}
+.leaflet-popup-close-button:hover{color:var(--text-primary) !important}
+.leaflet-control-zoom a{background:var(--bg-card) !important;border-color:var(--border) !important;color:var(--text-secondary) !important}
+.leaflet-control-zoom a:hover{background:var(--bg-hover) !important;color:var(--text-primary) !important}
+.leaflet-control-attribution{background:rgba(10,12,18,0.75) !important;color:var(--text-muted) !important;font-family:var(--mono) !important;font-size:9px !important;backdrop-filter:blur(8px)}
+.leaflet-control-attribution a{color:var(--accent-primary) !important}
+
+/* CESIUM OVERRIDES */
+.cesium-widget-credits,.cesium-credit-logoContainer{display:none !important}
+
+/* POPUP */
+.pop-inner{padding:18px 20px 20px}
+.pop-badge{display:inline-flex;align-items:center;gap:5px;font-size:9px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--accent-teal);background:rgba(45,212,191,0.1);border:1px solid rgba(45,212,191,0.25);border-radius:20px;padding:3px 9px;margin-bottom:10px}
+.pop-name{font-size:15px;font-weight:700;letter-spacing:-0.3px;margin-bottom:4px}
+.pop-sub{font-size:12px;color:var(--text-secondary);margin-bottom:14px;line-height:1.5}
+.pop-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:15px}
+.pop-cell{background:var(--bg-secondary);border-radius:7px;padding:7px 10px}
+.pop-cell-lbl{font-size:9px;font-weight:600;letter-spacing:0.8px;text-transform:uppercase;color:var(--text-muted);margin-bottom:3px}
+.pop-cell-val{font-size:12px;font-weight:600;font-family:var(--mono)}
+.pop-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:10px 0;border-radius:8px;border:1px solid rgba(79,158,255,0.4);background:rgba(79,158,255,0.12);color:var(--accent-primary);font-family:var(--font);font-size:13px;font-weight:600;text-decoration:none;cursor:pointer;transition:all 0.15s}
+.pop-btn:hover{background:rgba(79,158,255,0.24);border-color:rgba(79,158,255,0.7)}
+
+/* INFO CARDS */
+#cards{padding:0 32px 52px;max-width:1240px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px 22px;transition:border-color 0.15s,transform 0.15s}
+.card:hover{border-color:var(--border-active);transform:translateY(-2px)}
+.card-icon{width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:15px;margin-bottom:13px}
+.card-icon.blue{background:rgba(79,158,255,0.12)}.card-icon.teal{background:rgba(45,212,191,0.12)}.card-icon.purple{background:rgba(124,92,252,0.12)}.card-icon.gold{background:rgba(245,197,66,0.12)}
+.card-title{font-size:13px;font-weight:600;margin-bottom:7px}
+.card-body{font-size:12px;line-height:1.65;color:var(--text-secondary)}
+
+/* FOOTER */
+footer{background:var(--bg-panel);border-top:1px solid var(--border);padding:20px 32px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.footer-logo{font-size:13px;font-weight:700}
+.footer-logo span{color:var(--accent-primary)}
+.footer-meta{font-size:10px;color:var(--text-muted);font-family:var(--mono)}
+
+/* RESPONSIVE */
+@media(max-width:780px){
+  #hero{grid-template-columns:1fr;padding:88px 20px 32px}
+  .stat-col{flex-direction:row;flex-wrap:wrap}
+  .stat-card{flex:1;min-width:130px}
+  #map-wrap,#cards{padding-left:16px;padding-right:16px}
+  #map-cta{right:10px}
+  footer{padding:16px 20px}
+}
+
+/* Leaflet tooltip */
+.mall-tip{background:var(--bg-card) !important;border:1px solid var(--border-active) !important;color:var(--text-primary) !important;font-family:var(--font) !important;font-size:12px !important;font-weight:500 !important;border-radius:7px !important;padding:5px 12px !important;box-shadow:var(--shadow) !important}
+.mall-tip::before{display:none !important}
+</style>
+</head>
+<body>
 
 <!-- TOPBAR -->
-<div id="topbar">
+<header id="topbar">
   <div class="logo">🏬 Mall<span>Nav</span></div>
-  <div class="phase-badge">Phase 2 — Corridor Network</div>
-  <div class="spacer"></div>
-  <!-- PHASE 2: Route trigger button -->
-  <button class="topbar-route-btn" onclick="MallApp.RouteUI.openPanel()" title="Open routing">
-    🧭 Navigate
-  </button>
-  <div class="stats">
-    Shops: <span id="stat-shops">0</span> &nbsp;|&nbsp;
-    POIs: <span id="stat-pois">0</span> &nbsp;|&nbsp;
-    Floor: <span id="stat-floor">G</span>
+  <div class="topbar-badge">Digital Twin</div>
+  <div class="topbar-spacer"></div>
+  <div class="topbar-coords"><div class="live-dot"></div>50.0564°N &nbsp;20.0278°E</div>
+  <a href="viewer.html" class="topbar-cta">
+    <svg width="13" height="13" viewBox="0 0 14 14" fill="none"><rect x="1" y="1" width="5.5" height="5.5" rx="1.2" stroke="currentColor" stroke-width="1.4"/><rect x="7.5" y="1" width="5.5" height="5.5" rx="1.2" stroke="currentColor" stroke-width="1.4"/><rect x="1" y="7.5" width="5.5" height="5.5" rx="1.2" stroke="currentColor" stroke-width="1.4"/><rect x="7.5" y="7.5" width="5.5" height="5.5" rx="1.2" stroke="currentColor" stroke-width="1.4"/></svg>
+    Open 3D Indoor Viewer
+  </a>
+</header>
+
+<!-- HERO -->
+<section id="hero">
+  <div class="hero-text">
+    <div class="eyebrow"><div class="eyebrow-line"></div>Georeferenced Digital Twin</div>
+    <h1>Kraków<br><em>Southeast Mall</em></h1>
+    <p class="hero-tagline">Leaflet 2D Map · CesiumJS 3D Globe · Three.js Indoor Navigation</p>
+    <p class="hero-desc">Explore the mall's real-world location in Kraków on a 2D street map or a live 3D globe — every shop block georeferenced on WGS 84. Then open the indoor model to navigate between floors, shops, and amenities.</p>
   </div>
-</div>
-
-<!-- MAIN -->
-<div id="main">
-
-  <!-- LEFT PANEL -->
-  <div id="left-panel">
-    <div class="panel-section">
-      <div class="panel-label">Floor Selector</div>
-      <div id="floor-selector">
-        <button class="floor-btn active" data-floor="2" onclick="MallApp.FloorSelector.select(2)">
-          <div class="floor-icon" style="background:rgba(124,92,252,0.15);color:#7c5cfc">F2</div>
-          <span>Floor 2</span><span class="floor-count" id="fc-2">0</span>
-        </button>
-        <button class="floor-btn" data-floor="1" onclick="MallApp.FloorSelector.select(1)">
-          <div class="floor-icon" style="background:rgba(79,158,255,0.15);color:#4f9eff">F1</div>
-          <span>Floor 1</span><span class="floor-count" id="fc-1">0</span>
-        </button>
-        <button class="floor-btn" data-floor="0" onclick="MallApp.FloorSelector.select(0)">
-          <div class="floor-icon" style="background:rgba(45,212,191,0.15);color:#2dd4bf">GF</div>
-          <span>Ground Floor</span><span class="floor-count" id="fc-0">0</span>
-        </button>
-        <button class="floor-btn" data-floor="all" onclick="MallApp.FloorSelector.select('all')">
-          <div class="floor-icon" style="background:rgba(245,197,66,0.15);color:#f5c542">ALL</div>
-          <span>All Floors</span>
-        </button>
-      </div>
-    </div>
-
-    <div class="panel-section">
-      <div class="panel-label">Legend</div>
-      <div class="legend-grid">
-        <div class="legend-item"><div class="legend-dot" style="background:#4f9eff"></div>Retail<span class="count" id="lc-retail">0</span></div>
-        <div class="legend-item"><div class="legend-dot" style="background:#f5c542"></div>Food &amp; Dining<span class="count" id="lc-food">0</span></div>
-        <div class="legend-item"><div class="legend-dot" style="background:#7c5cfc"></div>Services<span class="count" id="lc-service">0</span></div>
-        <div class="legend-item"><div class="legend-dot" style="background:#2dd4bf"></div>Amenities<span class="count" id="lc-amenity">0</span></div>
-        <div class="legend-item"><div class="legend-dot" style="background:#444860"></div>Corridors<span class="count" id="lc-corridor">0</span></div>
-      </div>
-    </div>
-
-    <div class="panel-section">
-      <div class="panel-label">Visibility</div>
-      <div class="toggle-list">
-        <div class="toggle-row">Labels <div class="toggle-switch on" onclick="MallApp.Visibility.toggle('labels',this)"></div></div>
-        <div class="toggle-row">Corridors <div class="toggle-switch on" onclick="MallApp.Visibility.toggle('corridors',this)"></div></div>
-        <div class="toggle-row">Grid <div class="toggle-switch" onclick="MallApp.Visibility.toggle('grid',this)"></div></div>
-        <div class="toggle-row">Network <div class="toggle-switch on" onclick="MallApp.Visibility.toggle('network',this)"></div></div>
-        <div class="toggle-row">Wireframe <div class="toggle-switch" onclick="MallApp.Visibility.toggle('wireframe',this)"></div></div>
-      </div>
-    </div>
-
-    <div class="panel-label" style="padding:10px 12px 4px">POI Directory</div>
-    <div id="poi-list"></div>
+  <div class="stat-col">
+    <div class="stat-card"><div class="stat-lbl">Coordinate System</div><div class="stat-val c-teal">WGS 84</div></div>
+    <div class="stat-card"><div class="stat-lbl">Site Area</div><div class="stat-val c-blue">~8 100 m²</div></div>
+    <div class="stat-card"><div class="stat-lbl">Floors Modelled</div><div class="stat-val c-purple">3</div></div>
+    <div class="stat-card"><div class="stat-lbl">Indoor POIs</div><div class="stat-val c-gold" id="stat-pois">35+</div></div>
   </div>
+</section>
 
-  <!-- CANVAS CONTAINER -->
-  <div id="canvas-container">
-    <canvas id="three-canvas"></canvas>
-
-    <!-- Search -->
-    <div id="search-box">
-      <span id="search-icon">🔍</span>
-      <input id="search-input" type="text" placeholder="Search shops, amenities..." autocomplete="off">
-      <div id="search-results"></div>
-    </div>
-
-    <!-- PHASE 2: Route panel — bottom-left, non-blocking -->
-    <div id="route-panel" class="hidden">
-      <div class="route-panel-header">
-        <span>🧭 Navigate</span>
-        <button class="route-close-btn" onclick="MallApp.RouteUI.closePanel()" title="Close">✕</button>
+<!-- MAP CARD -->
+<section id="map-wrap">
+  <div class="map-card">
+    <div class="map-bar">
+      <div class="map-bar-left">
+        <div class="map-bar-title">📍 Site Location — Kraków, Poland</div>
+        <div id="cursor-coords">Hover map for coordinates</div>
       </div>
-
-      <!-- Step indicator -->
-      <div id="route-hint" class="route-hint">
-        <span id="route-hint-text">① Click any shop on the map to set your <strong>starting point</strong></span>
-      </div>
-
-      <!-- From / To rows with inline set buttons -->
-      <div class="route-field-row">
-        <div class="route-field-dot dot-green"></div>
-        <div class="route-field-value" id="route-from" data-node-id="">Not set</div>
-        <button class="route-set-btn" onclick="MallApp.RouteUI.setMode('origin')" data-mode="origin" title="Click map then press this">From</button>
-      </div>
-      <div class="route-connector-line"></div>
-      <div class="route-field-row">
-        <div class="route-field-dot dot-red"></div>
-        <div class="route-field-value" id="route-to" data-node-id="">Not set</div>
-        <button class="route-set-btn" onclick="MallApp.RouteUI.setMode('dest')" data-mode="dest" title="Click map then press this">To</button>
-      </div>
-
-      <div id="route-error" class="route-error-msg hidden"></div>
-
-      <!-- Step-by-step instructions -->
-      <div id="route-instructions" class="hidden">
-        <div class="route-summary" id="route-summary"></div>
-        <div id="route-steps"></div>
-        <button class="route-clear-btn" onclick="MallApp.RouteUI.clearRoute()">✕ Clear route</button>
+      <div class="map-bar-right">
+        <div class="view-tabs">
+          <button class="view-tab active" id="tab-2d" onclick="switchView('2d')">
+            <svg width="11" height="11" viewBox="0 0 12 12" fill="none"><rect x="1" y="1" width="10" height="10" rx="2" stroke="currentColor" stroke-width="1.3"/><path d="M1 4.5h10M4.5 1v10" stroke="currentColor" stroke-width="0.9" opacity="0.5"/></svg>
+            2D Map
+          </button>
+          <button class="view-tab" id="tab-3d" onclick="switchView('3d')">
+            <svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M6 1L11 4V8L6 11L1 8V4L6 1Z" stroke="currentColor" stroke-width="1.3" fill="none"/><path d="M6 1v10M1 4l5 3 5-3" stroke="currentColor" stroke-width="0.9" opacity="0.5"/></svg>
+            3D Globe
+          </button>
+        </div>
+        <div class="chip chip-teal"><div class="chip-dot"></div>Georeferenced</div>
+        <div class="chip chip-blue"><div class="chip-dot"></div>WGS 84</div>
       </div>
     </div>
 
-    <!-- Bottom controls -->
-    <div id="bottom-controls">
-      <button class="ctrl-btn" onclick="MallApp.Camera.zoomIn()" title="Zoom In">+</button>
-      <button class="ctrl-btn" onclick="MallApp.Camera.zoomOut()" title="Zoom Out">−</button>
-      <div class="ctrl-divider"></div>
-      <button class="ctrl-btn" onclick="MallApp.Camera.resetView()" title="Reset View">⌂</button>
-      <button class="ctrl-btn" onclick="MallApp.Camera.topView()" title="Top View">⊙</button>
-      <button class="ctrl-btn" onclick="MallApp.Camera.perspView()" title="Perspective">◈</button>
-      <div class="ctrl-divider"></div>
-      <button class="ctrl-btn" id="btn-explode" onclick="MallApp.Camera.explodeView()" title="Explode floors">⧉</button>
-      <button class="ctrl-btn" id="btn-animate" onclick="MallApp.Camera.toggleAnimation()" title="Auto-rotate">↻</button>
-    </div>
+    <div class="map-viewport">
+      <div id="leaflet-map"></div>
+      <div id="cesium-container"></div>
 
-    <!-- Compass -->
-    <div id="compass" onclick="MallApp.Camera.resetNorth()" title="Reset North">
-      <div id="compass-needle"></div>
-    </div>
+      <!-- Shared floating buttons -->
+      <div id="map-cta">
+        <a href="viewer.html?lat=50.056375&lon=20.027750" class="map-btn map-btn-primary">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="1" y="1" width="5.5" height="5.5" rx="1.2" stroke="currentColor" stroke-width="1.4"/><rect x="7.5" y="1" width="5.5" height="5.5" rx="1.2" stroke="currentColor" stroke-width="1.4"/><rect x="1" y="7.5" width="5.5" height="5.5" rx="1.2" stroke="currentColor" stroke-width="1.4"/><rect x="7.5" y="7.5" width="5.5" height="5.5" rx="1.2" stroke="currentColor" stroke-width="1.4"/></svg>
+          Open 3D Indoor Model
+        </a>
+        <button class="map-btn map-btn-secondary" onclick="resetCurrentView()">
+          <svg width="13" height="13" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.4"/><circle cx="7" cy="7" r="1.5" fill="currentColor"/><path d="M7 1.5V3M7 11v1.5M1.5 7H3M11 7h1.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          Reset View
+        </button>
+      </div>
 
-    <!-- Minimap -->
-    <div id="minimap">
-      <canvas id="minimap-canvas" width="140" height="110"></canvas>
-      <div id="minimap-label"><span>MINIMAP</span><span id="minimap-floor">ALL</span></div>
-    </div>
+      <!-- Cesium floor legend -->
+      <div id="cesium-legend">
+        <div class="legend-pill"><div class="legend-dot" style="background:#4f9eff"></div>Retail</div>
+        <div class="legend-pill"><div class="legend-dot" style="background:#f5c542"></div>Food &amp; Dining</div>
+        <div class="legend-pill"><div class="legend-dot" style="background:#7c5cfc"></div>Services</div>
+        <div class="legend-pill"><div class="legend-dot" style="background:#2dd4bf"></div>Amenities</div>
+        <div class="legend-pill"><div class="legend-dot" style="background:#ff6b6b"></div>Escalators</div>
+      </div>
 
-    <!-- Phase info -->
-    <div id="phase-info">Phase 2 · A* Routing · Indoor GIS</div>
-
-    <!-- Tooltip -->
-    <div id="tooltip">
-      <div id="tt-name"></div>
-      <div class="tt-floor" id="tt-floor"></div>
+      <!-- Cesium info strip -->
+      <div id="cesium-overlay">
+        <div class="cesium-info-pill"><strong>3D Globe</strong> &nbsp;·&nbsp; Drag to orbit · Scroll to zoom · Right-drag to pan</div>
+        <div class="cesium-info-pill" id="cesium-hover-info" style="display:none">
+          <strong id="c-hover-name">—</strong>&nbsp;&nbsp;Floor:&nbsp;<span id="c-hover-floor">—</span>
+        </div>
+      </div>
     </div>
   </div>
+</section>
 
-  <!-- RIGHT PANEL -->
-  <div id="right-panel" class="hidden">
-    <div id="info-card">
-      <div class="info-type" id="info-type"></div>
-      <h2 id="info-name"></h2>
-      <div class="info-floor" id="info-floor"></div>
-      <div class="info-meta-grid">
-        <div class="meta-card"><div class="meta-label">Category</div><div class="meta-value" id="meta-cat">—</div></div>
-        <div class="meta-card"><div class="meta-label">Floor</div><div class="meta-value" id="meta-floor">—</div></div>
-        <div class="meta-card"><div class="meta-label">Unit ID</div><div class="meta-value" id="meta-id">—</div></div>
-        <div class="meta-card"><div class="meta-label">Area (m²)</div><div class="meta-value" id="meta-area">—</div></div>
-      </div>
-      <div class="info-coords">
-        x: <span id="coord-x">0</span> &nbsp; y: <span id="coord-y">0</span> &nbsp; z: <span id="coord-z">0</span>
-      </div>
-      <div class="info-actions">
-        <!-- PHASE 2: Route to here is now live -->
-        <button class="action-btn primary" onclick="MallApp.RouteUI.openPanel()">🧭 Route to here</button>
-        <button class="action-btn" onclick="MallApp.Info.focusSelected()">🎯 Focus camera</button>
-        <button class="action-btn" onclick="MallApp.Info.copyCoords()">📋 Copy coordinates</button>
-        <button class="action-btn" onclick="MallApp.Info.close()">✕ Close</button>
-      </div>
-    </div>
-    <div id="nearby-section">
-      <div class="panel-label" style="padding:4px 0 8px">Nearby POIs</div>
-      <div id="nearby-list"></div>
-    </div>
-  </div>
-</div>
+<!-- INFO CARDS -->
+<section id="cards">
+  <div class="card"><div class="card-icon blue">🗺️</div><div class="card-title">Real-World Georeferencing</div><div class="card-body">The mall footprint is precisely placed on WGS 84 coordinates, ready for integration with GIS pipelines, satellite imagery, and urban datasets.</div></div>
+  <div class="card"><div class="card-icon teal">🏗️</div><div class="card-title">3-Floor Indoor Model</div><div class="card-body">Full three-floor 3D model with 35+ shop blocks, corridor network, escalators, elevators, and entrance nodes rendered in Three.js inside the indoor viewer.</div></div>
+  <div class="card"><div class="card-icon purple">🌍</div><div class="card-title">CesiumJS Globe Integration</div><div class="card-body">Every shop unit is placed on the real WGS 84 globe using Cartesian3 transforms. Toggle between 2D street map and full 3D Earth view in one click.</div></div>
+  <div class="card"><div class="card-icon gold">📡</div><div class="card-title">Phase 3 Roadmap</div><div class="card-body">Designed for expansion: real-time user positioning, dynamic rerouting, emergency exit overlays, and live occupancy heatmaps in the next phase.</div></div>
+</section>
 
-<!-- Three.js CDN -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">🏬 Mall<span>Nav</span> Digital Twin</div>
+  <div class="footer-meta">Phase 2 · GIS + Indoor Navigation · Kraków, Poland · 50.0564°N 20.0278°E</div>
+</footer>
 
-<!-- PHASE 2: Graph data + routing engine (load before app.js) -->
-<script src="./js/data/nodes.js"></script>
-<script src="./js/data/edges.js"></script>
-<script src="./js/utils/pathFinder.js"></script>
-<script src="./js/services/routingService.js"></script>
-<script src="./js/components/routePath.js"></script>
-
-<!-- Main app (Phase 1 + Phase 2 additions) -->
-<script src="./app.js"></script>
-
+<!-- ── SCRIPTS ─────────────────────────────────────────────────── -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cesium.com/downloads/cesiumjs/releases/1.114/Build/Cesium/Cesium.js"></script>
 <script>
-// ── SEARCH ────────────────────────────────────────────────────
-MallApp.Search = (() => {
-  const input   = document.getElementById('search-input');
-  const results = document.getElementById('search-results');
+// ═══════════════════════════════════════════════════════════════
+//  SHOPS DATA — matches js/data/shops.js exactly
+// ═══════════════════════════════════════════════════════════════
+const FH = 5; // FLOOR_HEIGHT
 
-  input.addEventListener('input', () => {
-    const q = input.value.trim().toLowerCase();
-    if (!q) { results.classList.remove('visible'); return; }
-    const hits = MallApp.Data.shops.filter(s =>
-      s.name.toLowerCase().includes(q) || s.id.toLowerCase().includes(q) || s.category.toLowerCase().includes(q)
-    ).slice(0, 8);
-    if (!hits.length) { results.classList.remove('visible'); return; }
-    results.innerHTML = hits.map(s => `
-      <div class="search-result-item" onclick="MallApp.Scene.focusById('${s.id}'); MallApp.Search.clear()">
-        <div class="sri-icon" style="background:${s.color}22;color:${s.color}">${s.icon}</div>
-        <span>${s.name}</span>
-        <span class="sri-floor">${['GF','F1','F2'][s.floor]}</span>
-      </div>`).join('');
-    results.classList.add('visible');
+const SHOPS = [
+  // Ground Floor (y=0)
+  {id:'GF-001',name:'FashionZone',      category:'retail',  x:-16,y:0,   z:-16,floor:0,color:'#4f9eff',w:9, h:3.5,d:9 },
+  {id:'GF-002',name:"Barista's",        category:'food',    x:-16,y:0,   z:-24,floor:0,color:'#f5c542',w:9, h:3.5,d:5 },
+  {id:'GF-003',name:'TechWorld',        category:'retail',  x: 16,y:0,   z:-16,floor:0,color:'#4f9eff',w:9, h:3.5,d:9 },
+  {id:'GF-004',name:'Quick Bites',      category:'food',    x: 16,y:0,   z:-24,floor:0,color:'#f5c542',w:9, h:3.5,d:5 },
+  {id:'GF-005',name:'CosmeticHouse',    category:'retail',  x:-16,y:0,   z: 16,floor:0,color:'#4f9eff',w:9, h:3.5,d:9 },
+  {id:'GF-006',name:'ATM Zone',         category:'service', x:-22,y:0,   z: 22,floor:0,color:'#7c5cfc',w:5, h:3.5,d:5 },
+  {id:'GF-007',name:'JewelryBox',       category:'retail',  x: 16,y:0,   z: 16,floor:0,color:'#4f9eff',w:9, h:3.5,d:9 },
+  {id:'GF-008',name:'Restroom GF',      category:'amenity', x: 22,y:0,   z: 22,floor:0,color:'#2dd4bf',w:5, h:3.5,d:5 },
+  {id:'GF-009',name:'Info Desk',        category:'service', x:  0,y:0,   z: -8,floor:0,color:'#7c5cfc',w:5, h:3.5,d:3 },
+  {id:'GF-ESC',name:'Escalator Up',     category:'amenity', x:-22,y:0,   z:  0,floor:0,color:'#ff6b6b',w:4, h:3.5,d:5 },
+  {id:'GF-ELV',name:'Elevator',         category:'amenity', x: 22,y:0,   z:  0,floor:0,color:'#2dd4bf',w:3, h:3.5,d:3 },
+  // Floor 1 (y=FH)
+  {id:'F1-001',name:'HomeDecor+',       category:'retail',  x:-16,y:FH,  z:-16,floor:1,color:'#4f9eff',w:9, h:3.5,d:9 },
+  {id:'F1-002',name:'KidZone',          category:'retail',  x: 16,y:FH,  z:-16,floor:1,color:'#4f9eff',w:9, h:3.5,d:9 },
+  {id:'F1-003',name:'SneakerVault',     category:'retail',  x:-16,y:FH,  z: 16,floor:1,color:'#4f9eff',w:9, h:3.5,d:9 },
+  {id:'F1-004',name:'GourmetCorner',    category:'food',    x: 16,y:FH,  z: 16,floor:1,color:'#f5c542',w:9, h:3.5,d:9 },
+  {id:'F1-005',name:'GameStop',         category:'retail',  x:-16,y:FH,  z:-24,floor:1,color:'#4f9eff',w:9, h:3.5,d:5 },
+  {id:'F1-006',name:'PhoneHub',         category:'retail',  x: 16,y:FH,  z:-24,floor:1,color:'#4f9eff',w:9, h:3.5,d:5 },
+  {id:'F1-007',name:'Pizza Palace',     category:'food',    x:-16,y:FH,  z: 24,floor:1,color:'#f5c542',w:9, h:3.5,d:5 },
+  {id:'F1-008',name:'Sushi Express',    category:'food',    x: 16,y:FH,  z: 24,floor:1,color:'#f5c542',w:9, h:3.5,d:5 },
+  {id:'F1-009',name:'Pharmacy',         category:'service', x:  0,y:FH,  z: -8,floor:1,color:'#7c5cfc',w:5, h:3.5,d:3 },
+  {id:'F1-010',name:'Currency Exch.',   category:'service', x:-22,y:FH,  z: 22,floor:1,color:'#7c5cfc',w:5, h:3.5,d:5 },
+  {id:'F1-011',name:'Restroom F1',      category:'amenity', x: 22,y:FH,  z: 22,floor:1,color:'#2dd4bf',w:5, h:3.5,d:5 },
+  {id:'F1-ESC-D',name:'Escalator Down', category:'amenity', x:-22,y:FH,  z:  0,floor:1,color:'#ff6b6b',w:4, h:3.5,d:5 },
+  {id:'F1-ELV',name:'Elevator F1',      category:'amenity', x: 22,y:FH,  z:  0,floor:1,color:'#2dd4bf',w:3, h:3.5,d:3 },
+  // Floor 2 (y=FH*2)
+  {id:'F2-001',name:'Food Court',       category:'food',    x:  0,y:FH*2,z:  0,floor:2,color:'#f5c542',w:12,h:3.5,d:12},
+  {id:'F2-002',name:'Burger Junction',  category:'food',    x:-16,y:FH*2,z:-16,floor:2,color:'#f5c542',w:9, h:3.5,d:9 },
+  {id:'F2-003',name:'Noodle House',     category:'food',    x: 16,y:FH*2,z:-16,floor:2,color:'#f5c542',w:9, h:3.5,d:9 },
+  {id:'F2-004',name:'Dessert World',    category:'food',    x:-16,y:FH*2,z: 16,floor:2,color:'#f5c542',w:9, h:3.5,d:9 },
+  {id:'F2-005',name:'Juice Bar',        category:'food',    x: 16,y:FH*2,z: 16,floor:2,color:'#f5c542',w:9, h:3.5,d:9 },
+  {id:'F2-006',name:'CineMax 7',        category:'amenity', x:-16,y:FH*2,z:-24,floor:2,color:'#2dd4bf',w:9, h:3.5,d:5 },
+  {id:'F2-007',name:'Arcade Zone',      category:'amenity', x: 16,y:FH*2,z:-24,floor:2,color:'#2dd4bf',w:9, h:3.5,d:5 },
+  {id:'F2-008',name:'Prayer Room',      category:'amenity', x:-22,y:FH*2,z: 22,floor:2,color:'#2dd4bf',w:5, h:3.5,d:5 },
+  {id:'F2-009',name:'Kids Play Area',   category:'amenity', x: 22,y:FH*2,z: 22,floor:2,color:'#2dd4bf',w:5, h:3.5,d:5 },
+  {id:'F2-010',name:'Customer Service', category:'service', x:  0,y:FH*2,z: -8,floor:2,color:'#7c5cfc',w:5, h:3.5,d:3 },
+  {id:'F2-011',name:'Restroom F2',      category:'amenity', x: 22,y:FH*2,z:  0,floor:2,color:'#2dd4bf',w:3, h:3.5,d:5 },
+  {id:'F2-ESC',name:'Escalator Down',   category:'amenity', x:-22,y:FH*2,z:  0,floor:2,color:'#ff6b6b',w:4, h:3.5,d:5 },
+  {id:'F2-ELV',name:'Elevator F2',      category:'amenity', x: 22,y:FH*2,z:  0,floor:2,color:'#2dd4bf',w:3, h:3.5,d:3 },
+];
+
+document.getElementById('stat-pois').textContent = SHOPS.length;
+
+// ═══════════════════════════════════════════════════════════════
+//  GEOREFERENCE MATHS
+//  Scene origin (0,0,0) → 50.056375°N, 20.027750°E, 210m ASL
+//  Scene +X = East, Scene +Z = South, 1 unit = 1 metre
+// ═══════════════════════════════════════════════════════════════
+
+
+function toWGS84(sx, sz) {
+  // +x → east → lon+,  +z → south → lat-
+  return [ GEO.lat - sz/GEO.mPDLat,  GEO.lon + sx/GEO.mPDLon ];
+}
+function toAlt(sy) { return GEO.alt + sy; }
+
+// ═══════════════════════════════════════════════════════════════
+//  VIEW STATE
+// ═══════════════════════════════════════════════════════════════
+let activeView = '2d', cesiumViewer = null, cesiumReady = false;
+
+function switchView(mode) {
+  if (activeView === mode) return;
+  activeView = mode;
+  const show3d = mode === '3d';
+  document.getElementById('leaflet-map').style.display      = show3d ? 'none' : 'block';
+  document.getElementById('cesium-container').style.display = show3d ? 'block' : 'none';
+  document.getElementById('cesium-overlay').style.display   = show3d ? 'flex' : 'none';
+  document.getElementById('cesium-legend').style.display    = show3d ? 'flex' : 'none';
+  document.getElementById('tab-2d').classList.toggle('active', !show3d);
+  document.getElementById('tab-3d').classList.toggle('active',  show3d);
+  if (show3d && !cesiumReady) initCesium();
+}
+
+function resetCurrentView() {
+  if (activeView === '2d') resetMapView();
+  else if (cesiumViewer)   flyToCesiumSite();
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  LEAFLET 2D
+// ═══════════════════════════════════════════════════════════════
+// const map = L.map('leaflet-map', { center:[GEO.lat,GEO.lon], zoom:18, minZoom:2, maxZoom:20 });
+
+// L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+//   attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+//   maxZoom:19, crossOrigin:true,
+// }).addTo(map);
+
+// // Footprint polygon
+// const mallPoly = L.polygon(FOOTPRINT_WGS84, {
+//   color:'#4f9eff', weight:2.5, opacity:0.9, fillColor:'#4f9eff', fillOpacity:0.16,
+// }).addTo(map);
+// mallPoly.on('mouseover', function(){this.setStyle({fillOpacity:0.28,weight:3.5,color:'#80c4ff'})});
+// mallPoly.on('mouseout',  function(){this.setStyle({fillOpacity:0.16,weight:2.5,color:'#4f9eff'})});
+
+// // Shop dots on Leaflet — placed at correct georeferenced positions
+// SHOPS.forEach(s => {
+//   const [lat,lon] = toWGS84(s.x, s.z);
+//   L.circleMarker([lat,lon], {
+//     radius:4, color:s.color, fillColor:s.color, fillOpacity:0.85, weight:1.5,
+//   }).addTo(map)
+//    .bindTooltip(
+//      `<b>${s.name}</b><br><span style="font-family:monospace;color:#8b92a8;font-size:10px">${s.id} · Floor ${s.floor}</span>`,
+//      { direction:'top', className:'mall-tip' }
+//    );
+// });
+
+// // Main pin
+// const pinIcon = L.divIcon({
+//   className:'',
+//   html:`<svg width="26" height="34" viewBox="0 0 26 34" fill="none"><path d="M13 0C5.82 0 0 5.82 0 13c0 9.1 13 21 13 21S26 22.1 26 13C26 5.82 20.18 0 13 0z" fill="#4f9eff" fill-opacity="0.92"/><circle cx="13" cy="13" r="5" fill="white" fill-opacity="0.95"/><circle cx="13" cy="13" r="2.5" fill="#4f9eff"/></svg>`,
+//   iconSize:[26,34], iconAnchor:[13,34], popupAnchor:[0,-36],
+// });
+// L.marker([GEO.lat,GEO.lon],{icon:pinIcon}).addTo(map)
+//  .bindTooltip('Georeferenced Centre · WGS 84',{direction:'top',className:'mall-tip',offset:[0,-36]});
+
+// // Click popup
+// mallPoly.bindPopup(L.popup({maxWidth:300,closeOnClick:false}).setContent(`
+// <div class="pop-inner">
+//   <div class="pop-badge"><span style="font-size:7px">●</span> Active Site</div>
+//   <div class="pop-name">Kraków Southeast Mall</div>
+//   <div class="pop-sub">Phase 2 Digital Twin · Click to explore indoors</div>
+//   <div class="pop-grid">
+//     <div class="pop-cell"><div class="pop-cell-lbl">Latitude</div><div class="pop-cell-val">50.0564°N</div></div>
+//     <div class="pop-cell"><div class="pop-cell-lbl">Longitude</div><div class="pop-cell-val">20.0278°E</div></div>
+//     <div class="pop-cell"><div class="pop-cell-lbl">Site Area</div><div class="pop-cell-val">~8 100 m²</div></div>
+//     <div class="pop-cell"><div class="pop-cell-lbl">Floors</div><div class="pop-cell-val">GF · F1 · F2</div></div>
+//   </div>
+//   <a href="viewer.html?lat=${GEO.lat}&lon=${GEO.lon}" class="pop-btn">
+//     <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="1" y="1" width="5.5" height="5.5" rx="1.2" stroke="currentColor" stroke-width="1.4"/><rect x="7.5" y="1" width="5.5" height="5.5" rx="1.2" stroke="currentColor" stroke-width="1.4"/><rect x="1" y="7.5" width="5.5" height="5.5" rx="1.2" stroke="currentColor" stroke-width="1.4"/><rect x="7.5" y="7.5" width="5.5" height="5.5" rx="1.2" stroke="currentColor" stroke-width="1.4"/></svg>
+//     Open 3D Indoor Model
+//   </a>
+// </div>`));
+// mallPoly.on('click', function(e){ this.openPopup(e.latlng); });
+
+// const coordEl = document.getElementById('cursor-coords');
+// map.on('mousemove', e => { coordEl.textContent = `${e.latlng.lat.toFixed(6)}°N   ${e.latlng.lng.toFixed(6)}°E`; });
+// map.on('mouseout',  () => { coordEl.textContent = 'Hover map for coordinates'; });
+
+// function resetMapView() {
+//   map.flyToBounds(mallPoly.getBounds().pad(0.35), {duration:1.3, easeLinearity:0.25});
+// }
+
+// map.setView([GEO.lat,GEO.lon], 15);
+// setTimeout(() => { map.flyToBounds(mallPoly.getBounds().pad(0.4), {duration:1.6, easeLinearity:0.28}); }, 350);
+
+// ENDAAAAAAAAAAAAAAAA
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  INSTRUCTIONS: In index.html, replace EVERYTHING inside the <script> block
+//  that starts with "// ═══ LEAFLET 2D" and ends before "// ═══ CESIUM 3D"
+//  with this code. Do NOT touch anything outside that script block.
+//
+//  Also add these TWO lines to your <head> (after the existing Leaflet CSS):
+//    <style>
+//      .floor-filter-bar { ... }   ← already included below as injected DOM
+//    </style>
+//
+//  The Leaflet map div in your HTML stays exactly as-is: <div id="leaflet-map">
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ═══════════════════════════════════════════════════════════════
+//  CATEGORY COLOURS  (inline — no import needed in plain HTML)
+// ═══════════════════════════════════════════════════════════════
+const CAT_COLORS = {
+  restaurant:'#f5c542', food:'#f5c542', drinks:'#f5a500', dessert:'#ff8fab',
+  cafe:'#e8a87c', retail:'#4f9eff', fashion:'#4f9eff', electronics:'#3a7bd5',
+  books:'#4f9eff', entertainment:'#7c5cfc', gaming:'#9b72ff', cinema:'#7c5cfc',
+  service:'#7c5cfc', wellness:'#2dd4bf', amenity:'#2dd4bf',
+  corridor:'#2a2f42', circulation:'#2a2f42', default:'#888780',
+};
+
+function normCat(raw='') {
+  const s = raw.trim().toLowerCase();
+  if (['restaurant','resturant','restuarant','dining','luxury dining'].includes(s)) return 'restaurant';
+  if (['food','food court'].includes(s)) return 'food';
+  if (['drinks','drink','juice','smoothie','bar'].includes(s)) return 'drinks';
+  if (['dessert','ice cream'].includes(s)) return 'dessert';
+  if (['cinema','imax'].includes(s)) return 'cinema';
+  if (['entertainment','bowling','escape room'].includes(s)) return 'entertainment';
+  if (['gaming','vr','arcade'].includes(s)) return 'gaming';
+  if (['wellness','spa'].includes(s)) return 'wellness';
+  if (['retail','shop','store'].includes(s)) return 'retail';
+  if (['service','services'].includes(s)) return 'service';
+  if (['amenity','restroom','wc'].includes(s)) return 'amenity';
+  return 'default';
+}
+
+function catColor(raw) { return CAT_COLORS[normCat(raw)] ?? CAT_COLORS.default; }
+
+// ═══════════════════════════════════════════════════════════════
+//  LEAFLET MAP INIT
+// ═══════════════════════════════════════════════════════════════
+const GEO = { lat:50.056375, lon:20.027750, alt:210, mPDLat:111320, mPDLon:71645 };
+
+const FOOTPRINT_WGS84 = [
+  [50.056800,20.027200],[50.056800,20.028300],
+  [50.055950,20.028300],[50.055950,20.027200],
+];
+
+const map = L.map('leaflet-map', { center:[GEO.lat,GEO.lon], zoom:18, minZoom:2, maxZoom:22 });
+
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+  maxZoom:19, crossOrigin:true,
+}).addTo(map);
+
+// // Site footprint outline
+// const mallPoly = L.polygon(FOOTPRINT_WGS84, {
+//   color:'#4f9eff', weight:2, opacity:0.7, fillColor:'#4f9eff', fillOpacity:0.05,
+//   dashArray:'6 4',
+// }).addTo(map);
+
+// Main centroid pin
+const pinIcon = L.divIcon({
+  className:'',
+  html:`<svg width="26" height="34" viewBox="0 0 26 34" fill="none">
+    <path d="M13 0C5.82 0 0 5.82 0 13c0 9.1 13 21 13 21S26 22.1 26 13C26 5.82 20.18 0 13 0z" fill="#4f9eff" fill-opacity="0.92"/>
+    <circle cx="13" cy="13" r="5" fill="white" fill-opacity="0.95"/>
+    <circle cx="13" cy="13" r="2.5" fill="#4f9eff"/>
+  </svg>`,
+  iconSize:[26,34], iconAnchor:[13,34], popupAnchor:[0,-36],
+});
+L.marker([GEO.lat,GEO.lon],{icon:pinIcon}).addTo(map)
+ .bindTooltip('Georeferenced Centre · WGS 84',{direction:'top',className:'mall-tip',offset:[0,-36]});
+
+// Coordinate display
+const coordEl = document.getElementById('cursor-coords');
+map.on('mousemove', e => { coordEl.textContent = `${e.latlng.lat.toFixed(6)}°N   ${e.latlng.lng.toFixed(6)}°E`; });
+map.on('mouseout',  () => { coordEl.textContent = 'Hover map for coordinates'; });
+
+// function resetMapView() {
+//   map.flyToBounds(mallPoly.getBounds().pad(0.4), {duration:1.3});
+// }
+
+
+// ═══════════════════════════════════════════════════════════════
+//  FLOOR FILTER UI  (injected above the map)
+// ═══════════════════════════════════════════════════════════════
+(function buildFloorBar() {
+  const bar = document.createElement('div');
+  bar.id = 'floor-filter-bar';
+  bar.style.cssText = `
+    position:absolute; top:12px; left:50%; transform:translateX(-50%);
+    z-index:600; display:flex; gap:6px; background:rgba(10,12,18,0.88);
+    border:1px solid rgba(255,255,255,0.07); border-radius:10px; padding:5px 6px;
+    backdrop-filter:blur(12px); pointer-events:auto;
+  `;
+  bar.innerHTML = `
+    <button data-floor="0" class="ff-btn ff-active">Ground Floor</button>
+    <button data-floor="1" class="ff-btn">Floor 1</button>
+    <button data-floor="2" class="ff-btn">Floor 2</button>
+    <button data-floor="all" class="ff-btn">All</button>
+  `;
+
+  // Inject button styles
+  const style = document.createElement('style');
+  style.textContent = `
+    .ff-btn {
+      padding:5px 13px; border-radius:7px; border:1px solid rgba(255,255,255,0.07);
+      background:transparent; color:#8b92a8; font-size:11px; font-weight:600;
+      font-family:'Space Grotesk',sans-serif; cursor:pointer; transition:all 0.13s;
+      letter-spacing:0.3px;
+    }
+    .ff-btn:hover { color:#f0f2f8; background:rgba(255,255,255,0.05); }
+    .ff-btn.ff-active { background:rgba(79,158,255,0.15); color:#4f9eff; border-color:rgba(79,158,255,0.3); }
+  `;
+  document.head.appendChild(style);
+
+  // Place bar inside map viewport div (which is position:relative)
+  const viewport = document.querySelector('.map-viewport');
+  if (viewport) viewport.appendChild(bar);
+
+  // Wire up clicks — delegates to setFloor() defined below
+  bar.addEventListener('click', e => {
+    const btn = e.target.closest('.ff-btn');
+    if (!btn) return;
+    bar.querySelectorAll('.ff-btn').forEach(b => b.classList.remove('ff-active'));
+    btn.classList.add('ff-active');
+    setFloor(btn.dataset.floor);
+  });
+})();
+
+// ═══════════════════════════════════════════════════════════════
+//  GEOJSON LAYER MANAGEMENT
+// ═══════════════════════════════════════════════════════════════
+let geojsonData = null;        // full FeatureCollection
+let geojsonLayer = null;       // active L.geoJSON layer
+let currentFloor = '0';        // default: ground floor
+
+/** Build popup HTML from feature properties */
+function buildPopup(props) {
+  const col = catColor(props.category || '');
+  const floorNames = {'0':'Ground Floor','1':'Floor 1','2':'Floor 2'};
+  return `
+<div style="font-family:'Space Grotesk',sans-serif;min-width:230px;background:#13161f">
+  <div style="background:${col}20;border-bottom:1px solid ${col}40;padding:13px 16px 10px">
+    <div style="font-size:9px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:${col};margin-bottom:5px">${props.category||'Unit'}</div>
+    <div style="font-size:15px;font-weight:700;color:#f0f2f8">${props.name||'Unnamed'}</div>
+  </div>
+  <div style="padding:10px 14px;display:grid;grid-template-columns:1fr 1fr;gap:6px">
+    <div style="background:#0a0c12;border-radius:6px;padding:7px 9px">
+      <div style="font-size:9px;color:#4a5068;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:2px">Floor</div>
+      <div style="font-size:12px;font-weight:600;color:#f0f2f8;font-family:'JetBrains Mono',monospace">${floorNames[String(props.floor)]||'Floor '+props.floor}</div>
+    </div>
+    <div style="background:#0a0c12;border-radius:6px;padding:7px 9px">
+      <div style="font-size:9px;color:#4a5068;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:2px">Unit ID</div>
+      <div style="font-size:12px;font-weight:600;color:#f0f2f8;font-family:'JetBrains Mono',monospace">${props.id??'—'}</div>
+    </div>
+    <div style="background:#0a0c12;border-radius:6px;padding:7px 9px;grid-column:span 2">
+      <div style="font-size:9px;color:#4a5068;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:2px">Category</div>
+      <div style="font-size:12px;font-weight:600;color:${col}">${props.category||'—'}</div>
+    </div>
+  </div>
+  <div style="padding:0 14px 13px;display:flex;gap:6px">
+    <button onclick="window._setRouteStart&&window._setRouteStart(${props.id})"
+      style="flex:1;padding:7px 0;border-radius:6px;border:1px solid rgba(79,158,255,0.3);background:rgba(79,158,255,0.1);color:#4f9eff;font-size:11px;font-weight:600;cursor:pointer;font-family:'Space Grotesk',sans-serif">
+      ▶ Set Start
+    </button>
+    <button onclick="window._setRouteEnd&&window._setRouteEnd(${props.id})"
+      style="flex:1;padding:7px 0;border-radius:6px;border:1px solid rgba(45,212,191,0.3);background:rgba(45,212,191,0.1);color:#2dd4bf;font-size:11px;font-weight:600;cursor:pointer;font-family:'Space Grotesk',sans-serif">
+      ■ Set End
+    </button>
+  </div>
+</div>`;
+}
+
+/** Render (or re-render) the GeoJSON layer for a given floor */
+function setFloor(floor) {
+  currentFloor = String(floor);
+  if (geojsonLayer) { map.removeLayer(geojsonLayer); geojsonLayer = null; }
+  if (!geojsonData) return;
+
+  const features = floor === 'all'
+    ? geojsonData.features
+    : geojsonData.features.filter(f => String(f.properties.floor) === currentFloor);
+
+  geojsonLayer = L.geoJSON({ type:'FeatureCollection', features }, {
+    style: feature => {
+      const col = catColor(feature.properties.category || '');
+      return { color:col, weight:1.8, opacity:0.9, fillColor:col, fillOpacity:0.38 };
+    },
+    onEachFeature: (feature, layer) => {
+      const p = feature.properties;
+
+      // Hover highlight
+      layer.on('mouseover', function() {
+        const col = catColor(p.category || '');
+        this.setStyle({ fillOpacity:0.65, weight:3, color:col });
+        coordEl.textContent = `${p.name || 'Unit'} · Floor ${p.floor} · ID ${p.id ?? '—'}`;
+      });
+      layer.on('mouseout', function() {
+        geojsonLayer.resetStyle(this);
+        coordEl.textContent = 'Hover map for coordinates';
+      });
+
+      // Popup
+      layer.bindPopup(
+        L.popup({ maxWidth:280, closeOnClick:false, className:'mall-popup' })
+          .setContent(buildPopup(p))
+      );
+    },
+  }).addTo(map);
+
+  // Fit bounds only on explicit floor change (not on first load — we keep fly-in)
+  if (geojsonLayer.getLayers().length > 0) {
+    map.fitBounds(geojsonLayer.getBounds().pad(0.15));
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  LOAD GEOJSON
+// ═══════════════════════════════════════════════════════════════
+fetch('assets/geojson/mall_units.geojson')
+  .then(r => {
+    if (!r.ok) throw new Error(`GeoJSON fetch: ${r.status}`);
+    return r.json();
+  })
+  .then(data => {
+    geojsonData = data;
+
+    // Update POI stat counter
+    const statEl = document.getElementById('stat-pois');
+    if (statEl) statEl.textContent = data.features.length;
+
+    // Render default floor (Ground Floor = "0")
+    setFloor('0');
+  })
+  .catch(err => {
+    console.warn('mall_units.geojson not loaded:', err.message);
+    // Graceful fallback: map still works, just no unit polygons
   });
 
-  document.addEventListener('click', e => { if (!e.target.closest('#search-box')) results.classList.remove('visible'); });
-  function clear() { input.value = ''; results.classList.remove('visible'); }
-  return { clear };
-})();
+// ═══════════════════════════════════════════════════════════════
+//  PHASE 3 HOOKS  (routing start/end — wired up in Phase 3)
+// ═══════════════════════════════════════════════════════════════
+// Popup buttons call window._setRouteStart(id) and window._setRouteEnd(id).
+// Phase 3 will assign these:
+//   window._setRouteStart = (id) => routingService.setStart(id);
+//   window._setRouteEnd   = (id) => routingService.setEnd(id);
 
-// ── BOOT ──────────────────────────────────────────────────────
-(async function boot() {
-  const progress = document.getElementById('load-progress');
-  const status   = document.getElementById('load-status');
-  const steps = [
-    [10,  'Initializing Three.js renderer...'],
-    [25,  'Building floor architecture...'],
-    [40,  'Placing shop units...'],
-    [55,  'Installing escalators & elevators...'],
-    [68,  'Setting up lighting...'],
-    [78,  'Loading graph nodes & edges...'],
-    [88,  'Compiling A* routing engine...'],
-    [95,  'Wiring navigation controls...'],
-    [100, 'Phase 2 ready — routing active!'],
+// ─────────────────────────────────────────────────────────────────────────────
+//  LEGEND  (injected into .map-viewport automatically)
+// ─────────────────────────────────────────────────────────────────────────────
+(function buildLegend() {
+  const items = [
+    { label:'Restaurant / Food', color:'#f5c542' },
+    { label:'Entertainment',     color:'#7c5cfc' },
+    { label:'Retail',            color:'#4f9eff' },
+    { label:'Wellness',          color:'#2dd4bf' },
+    { label:'Drinks / Dessert',  color:'#ff8fab' },
   ];
+  const legend = document.createElement('div');
+  legend.style.cssText = `
+    position:absolute; bottom:40px; right:14px; z-index:600;
+    background:rgba(10,12,18,0.88); border:1px solid rgba(255,255,255,0.07);
+    border-radius:10px; padding:10px 13px; backdrop-filter:blur(12px);
+  `;
+  legend.innerHTML = items.map(i => `
+    <div style="display:flex;align-items:center;gap:8px;font-size:11px;font-weight:500;
+                font-family:'Space Grotesk',sans-serif;color:#8b92a8;margin-bottom:5px">
+      <div style="width:10px;height:10px;border-radius:3px;background:${i.color};flex-shrink:0"></div>
+      ${i.label}
+    </div>`).join('');
 
-  for (const [p, s] of steps) {
-    await new Promise(r => setTimeout(r, 180));
-    progress.style.width = p + '%';
-    status.textContent = s;
-  }
-  await new Promise(r => setTimeout(r, 300));
-
-  const canvas = document.getElementById('three-canvas');
-  MallApp.Scene.init(canvas);
-  MallApp.Scene.setFloorFilter(2);
-
-  const loader = document.getElementById('loading');
-  loader.classList.add('fade');
-  setTimeout(() => loader.style.display = 'none', 500);
+  const viewport = document.querySelector('.map-viewport');
+  if (viewport) viewport.appendChild(legend);
 })();
-</script>
 
+// Popup style fix (Leaflet appends to body, needs global style)
+const popStyle = document.createElement('style');
+popStyle.textContent = `
+  .mall-popup .leaflet-popup-content-wrapper {
+    background:#13161f !important; padding:0 !important;
+    border:1px solid rgba(79,158,255,0.35) !important;
+    border-radius:12px !important; min-width:230px;
+  }
+  .mall-popup .leaflet-popup-content { margin:0 !important; width:auto !important; }
+  .mall-popup .leaflet-popup-tip-container { display:none !important; }
+  .mall-popup .leaflet-popup-close-button { color:#4a5068 !important; font-size:17px !important; padding:6px 10px !important; }
+  .mall-tip { background:#1a1e2a !important; border:1px solid rgba(79,158,255,0.35) !important;
+    color:#f0f2f8 !important; font-family:'Space Grotesk',sans-serif !important;
+    font-size:12px !important; font-weight:500 !important; border-radius:7px !important;
+    padding:5px 12px !important; box-shadow:0 8px 32px rgba(0,0,0,0.45) !important; }
+  .mall-tip::before { display:none !important; }
+`;
+document.head.appendChild(popStyle);
+
+
+
+
+// ═══════════════════════════════════════════════════════════════
+//  CESIUM 3D GLOBE
+//  No Ion token needed: OSM imagery + ellipsoid terrain (free)
+// ═══════════════════════════════════════════════════════════════
+function initCesium() {
+  cesiumReady = true;
+
+  // Suppress Ion token warning — we use only free providers
+  Cesium.Ion.defaultAccessToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiJlYTc1YzM5MC1mNGI2LTQ4YTItYjA2NS1hMDY5ZDg2YWU1ZTMiLCJpZCI6MTk2NzQsInNjb3BlcyI6WyJhc3IiXSwiaWF0IjoxNTc3NDMzMzU1fQ.IOVw-Lm1hf0n7jPLd5Jmrl7UKfRBHLp0s3C6jGLhQp4';
+
+  cesiumViewer = new Cesium.Viewer('cesium-container', {
+    imageryProvider: new Cesium.OpenStreetMapImageryProvider({ url:'https://tile.openstreetmap.org/' }),
+    terrainProvider: new Cesium.EllipsoidTerrainProvider(),
+    baseLayerPicker:false, navigationHelpButton:false, homeButton:false,
+    sceneModePicker:false, geocoder:false, fullscreenButton:false,
+    infoBox:false, selectionIndicator:false, animation:false, timeline:false,
+    creditContainer: document.createElement('div'),
+  });
+
+  const scene = cesiumViewer.scene;
+  scene.backgroundColor = Cesium.Color.fromCssColorString('#0a0c12');
+  scene.skyAtmosphere.show = true;
+  scene.globe.enableLighting = false;
+  scene.globe.baseColor = Cesium.Color.fromCssColorString('#0d1018');
+
+  // Cool dark tint over OSM tiles
+const img = cesiumViewer.imageryLayers.length > 0
+  ? cesiumViewer.imageryLayers.get(0)
+  : null;
+if (img) {
+  img.brightness = 0.5;
+  img.contrast   = 1.15;
+  img.hue        = 0.6;
+}
+  // ── Mall footprint polygon ──────────────────────────────────
+  cesiumViewer.entities.add({
+    name: 'Mall footprint',
+    polygon: {
+      hierarchy: Cesium.Cartesian3.fromDegreesArray(
+        FOOTPRINT_WGS84.flatMap(([lat,lon]) => [lon,lat])
+      ),
+      height: GEO.alt,
+      material: Cesium.Color.fromCssColorString('#4f9eff').withAlpha(0.14),
+      outline: true,
+      outlineColor: Cesium.Color.fromCssColorString('#4f9eff').withAlpha(0.85),
+      outlineWidth: 2,
+    },
+  });
+
+  // ── Outer building shell (extruded to full 3-floor height) ──
+  cesiumViewer.entities.add({
+    name: 'Mall shell',
+    polygon: {
+      hierarchy: Cesium.Cartesian3.fromDegreesArray(
+        FOOTPRINT_WGS84.flatMap(([lat,lon]) => [lon,lat])
+      ),
+      height: GEO.alt,
+      extrudedHeight: GEO.alt + FH*3 + 1,
+      material: Cesium.Color.fromCssColorString('#1a1e2a').withAlpha(0.5),
+      outline: true,
+      outlineColor: Cesium.Color.fromCssColorString('#4f9eff').withAlpha(0.3),
+      outlineWidth: 1.5,
+      closeTop: true, closeBottom: false,
+    },
+  });
+
+  // ── Floor slabs (3 coloured translucent planes) ─────────────
+  const floorCols = ['#2dd4bf','#4f9eff','#7c5cfc'];
+  for (let f=0; f<3; f++) {
+    cesiumViewer.entities.add({
+      name: `Floor ${f} slab`,
+      polygon: {
+        hierarchy: Cesium.Cartesian3.fromDegreesArray(
+          FOOTPRINT_WGS84.flatMap(([lat,lon]) => [lon,lat])
+        ),
+        height: GEO.alt + f*FH,
+        extrudedHeight: GEO.alt + f*FH + 0.25,
+        material: Cesium.Color.fromCssColorString(floorCols[f]).withAlpha(0.3),
+        outline: false,
+      },
+    });
+  }
+
+  // ── Shop boxes — each shop at its real WGS84 position ──────
+  SHOPS.forEach(shop => {
+    const [lat,lon] = toWGS84(shop.x, shop.z);
+    const midAlt    = toAlt(shop.y) + shop.h/2;
+    const col       = Cesium.Color.fromCssColorString(shop.color).withAlpha(0.8);
+
+    cesiumViewer.entities.add({
+      id:   shop.id,
+      name: shop.name,
+      position: Cesium.Cartesian3.fromDegrees(lon, lat, midAlt),
+      box: {
+        dimensions: new Cesium.Cartesian3(shop.w, shop.d, shop.h),
+        material:     col,
+        outline:      true,
+        outlineColor: col.brighten(0.5, new Cesium.Color()),
+        outlineWidth: 1,
+      },
+      label: {
+        text: shop.name,
+        font: '500 11px sans-serif',
+        fillColor: Cesium.Color.WHITE,
+        outlineColor: Cesium.Color.BLACK,
+        outlineWidth: 2,
+        style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+        verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+        pixelOffset: new Cesium.Cartesian2(0,-4),
+        translucencyByDistance: new Cesium.NearFarScalar(60,1,350,0),
+        scale: 0.85,
+      },
+    });
+  });
+
+  // ── Escalator shaft cylinder ────────────────────────────────
+  const [escLat,escLon] = toWGS84(-22, 0);
+  cesiumViewer.entities.add({
+    name:'Escalator shaft',
+    position: Cesium.Cartesian3.fromDegrees(escLon, escLat, GEO.alt + FH*1.5),
+    cylinder:{
+      length:FH*3, topRadius:1.5, bottomRadius:1.5,
+      material: Cesium.Color.fromCssColorString('#ff6b6b').withAlpha(0.65),
+      outline:true, outlineColor: Cesium.Color.fromCssColorString('#ff6b6b'),
+    },
+  });
+
+  // ── Elevator shaft cylinder ─────────────────────────────────
+  const [elvLat,elvLon] = toWGS84(22, 0);
+  cesiumViewer.entities.add({
+    name:'Elevator shaft',
+    position: Cesium.Cartesian3.fromDegrees(elvLon, elvLat, GEO.alt + FH*1.5),
+    cylinder:{
+      length:FH*3, topRadius:1.2, bottomRadius:1.2,
+      material: Cesium.Color.fromCssColorString('#2dd4bf').withAlpha(0.7),
+      outline:true, outlineColor: Cesium.Color.fromCssColorString('#2dd4bf'),
+    },
+  });
+
+  // ── Hover / pick handler ────────────────────────────────────
+  const hoverInfo  = document.getElementById('cesium-hover-info');
+  const hoverName  = document.getElementById('c-hover-name');
+  const hoverFloor = document.getElementById('c-hover-floor');
+  const floorNames = ['Ground Floor','Floor 1','Floor 2'];
+
+  const handler = new Cesium.ScreenSpaceEventHandler(cesiumViewer.canvas);
+  handler.setInputAction(mv => {
+    const picked = cesiumViewer.scene.pick(mv.endPosition);
+    if (Cesium.defined(picked) && picked.id?.id) {
+      const shop = SHOPS.find(s => s.id === picked.id.id);
+      if (shop) {
+        hoverName.textContent  = shop.name;
+        hoverFloor.textContent = floorNames[shop.floor];
+        hoverInfo.style.display = 'flex';
+        cesiumViewer.canvas.style.cursor = 'pointer';
+        return;
+      }
+    }
+    hoverInfo.style.display = 'none';
+    cesiumViewer.canvas.style.cursor = 'default';
+  }, Cesium.ScreenSpaceEventType.MOUSE_MOVE);
+
+  // Update coordinate display while over Cesium
+  cesiumViewer.canvas.addEventListener('mousemove', e => {
+    const ray = cesiumViewer.camera.getPickRay(new Cesium.Cartesian2(e.offsetX, e.offsetY));
+    const pos = cesiumViewer.scene.globe.pick(ray, cesiumViewer.scene);
+    if (pos) {
+      const c = Cesium.Ellipsoid.WGS84.cartesianToCartographic(pos);
+      coordEl.textContent = `${Cesium.Math.toDegrees(c.latitude).toFixed(6)}°N   ${Cesium.Math.toDegrees(c.longitude).toFixed(6)}°E`;
+    }
+  });
+
+  flyToCesiumSite();
+}
+
+function flyToCesiumSite() {
+  if (!cesiumViewer) return;
+  cesiumViewer.camera.flyTo({
+    destination: Cesium.Cartesian3.fromDegrees(GEO.lon, GEO.lat, GEO.alt + 300),
+    orientation: { heading:Cesium.Math.toRadians(0), pitch:Cesium.Math.toRadians(-42), roll:0 },
+    duration: 2.5,
+    easingFunction: Cesium.EasingFunction.CUBIC_IN_OUT,
+  });
+}
+</script>
 </body>
 </html>
