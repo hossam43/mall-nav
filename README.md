@@ -1,121 +1,129 @@
-# 🏬 MallNav — Indoor GIS Digital Twin
+# ◈ MallNav — indoor wayfinding from a QGIS survey to every phone
 
-MallNav is a browser-based indoor navigation prototype for a three-floor shopping mall. It starts from GIS work done in QGIS (a georeferenced floor plan, digitised shop units and the building outline) and goes all the way to a 3D Three.js twin with A* routing and live, turn-by-turn navigation.
+**Scan a QR code on a pillar → search “sushi” → follow the route across floors.**
+No app to install, no Bluetooth beacons, no kiosk hardware. Just a web page, built on real GIS data.
 
-No framework and no build step. It is plain HTML, CSS and JavaScript on top of Leaflet, CesiumJS and Three.js.
-
----
-
-## ✨ Features
-
-### 🗺️ GIS landing page — `index.html`
-- **Leaflet 2D map** on OpenStreetMap showing the real shop-unit polygons digitised in QGIS (`assets/geojson/mall_units.geojson`, 110 units, CRS84)
-- **Floor filter** (Ground / Floor 1 / Floor 2) and **category colour coding** with a legend
-- **Unit popups** showing name, floor, unit ID and category, with a link to the indoor viewer
-- **Live cursor coordinates** in WGS 84
-- **CesiumJS 3D globe**: the shop blocks are placed on the WGS 84 ellipsoid using scene-to-geographic transforms (1 scene unit = 1 m)
-
-### 🧭 Indoor 3D viewer — `viewer.html`
-- **Three-floor 3D model** with 35+ shop blocks, a corridor network, escalators, elevators and entrances
-- **A\* routing** on a walkable graph whose nodes sit on corridor centrelines, so routes never cut through shops
-- **Turn-by-turn instructions** including floor changes ("Take the escalator down to Floor 1")
-- **Step-free routing**: one toggle avoids escalators and routes through elevators only, for wheelchairs, strollers and trolleys. The setting is remembered.
-- **Live navigation**: browser Geolocation is mapped to indoor X/Z with an affine transform, or you can enter a manual position or simulate a walk. It snaps to the nearest graph node, re-routes when you go off-route, shows a live ETA (1.2 m/s walking speed) and has a "Follow me" camera.
-- **Search** with keyboard support: press `/` to focus, use ↑ ↓ to move and Enter to fly to the shop
-- Floor isolation, minimap, labels, wireframe and network overlays
+![MallNav — 3D route on Floor 2](docs/route-3d.jpg)
 
 ---
 
-## 🛰️ GIS workflow
+## The problem it solves
 
-```
-Floor plan image ──► Georeference in QGIS (GCPs: floor0.png.points)
-                         │
-                         ▼
-             floor0_modified.tif  (georeferenced raster)
-                         │
-          Digitise ──────┼──────► mall_boundary.shp   (building outline)
-                         └──────► mall_units.geojson  (shop polygons: id, name, floor, category)
-                                          │
-                                          ▼
-                        Leaflet (2D)  ·  CesiumJS (3D globe)  ·  Three.js (indoor twin)
-```
+Large malls lose visitors to confusion: people can’t find the shop they came for, don’t know a floor exists, or give up looking for the pharmacy. Classic solutions are expensive — touch-screen kiosks, native apps nobody downloads, beacon networks that need batteries and maintenance.
 
-The QGIS project (`assets/photo-2D/Q-Map-2D.qgz`) and every intermediate layer are in the repo, so the data can be rebuilt or extended.
+**MallNav replaces all of that with printed QR stickers and a link.**
 
-**Georeference anchor:** the scene origin `(0, 0, 0)` is at 50.056375° N, 20.027750° E, 210 m ASL (Kraków, Poland). +X points east, +Z points south, and 1 unit equals 1 metre.
-
----
-
-## 🛠️ Tech Stack
-
-| Area | Tools |
+| For shoppers | For the mall operator |
 |---|---|
-| Desktop GIS | QGIS (georeferencing, digitising, GeoJSON / Shapefile export) |
-| Web mapping | Leaflet 1.9, OpenStreetMap tiles |
-| 3D globe | CesiumJS 1.114 |
-| Indoor 3D | Three.js r128 |
-| Routing | Custom A\* with a binary-heap priority queue |
-| Positioning | Geolocation API with an affine transform to indoor coordinates |
-| UI | Vanilla JavaScript, CSS custom properties |
+| “You are here” from the QR they just scanned | Deploy with stickers — print them from the app’s own menu |
+| Search any shop; categories sorted by **real walking time** | No beacons, no app store, works on every phone |
+| Turn-by-turn steps with landmarks: *“Turn right at Coffee Lounge”* | **Step-free routing** (elevators only) for wheelchairs, strollers, trolleys |
+| Floor changes explained: *“Take the escalators up to Floor 2”* | Empty units are shown as **“For lease”**, with a route to Customer Service |
+| Share a route link with a friend | **Kiosk mode** (`?kiosk=1`) resets itself after 90 s of inactivity |
 
 ---
 
-## 📁 Project Structure
+## Features
+
+- **Search & discover** — instant search, category chips, results ranked nearest-first (walking time across floors, not straight-line distance)
+- **Turn-by-turn navigation** — big “current step” card, Next/Back, the map follows each step and switches floor automatically
+- **Multi-floor routing** — tries every escalator/elevator core and picks the fastest; step-free mode uses the elevator only
+- **Three views** — clean 2D plan, 3D extruded shops, and an **all-floors stack** showing the route rising through the building
+- **QR start points** — `?from=entrance-1`, `?from=core-2`, `?from=<shop id>` or `?from=lng,lat,floor`
+- **Shareable routes** — `?from=…&to=…&sf=1`
+- **Responsive** — bottom-sheet UI on phones, side panel on desktop; keyboard shortcuts (`/` to search, `Esc`)
+
+<p>
+<img src="docs/mobile-route.jpg" width="260" alt="Phone: step 5 of 6" />
+<img src="docs/all-floors.jpg" width="560" alt="All floors stacked with the route" />
+</p>
+
+---
+
+## How it works — the GIS pipeline
 
 ```
-mall-nav/
-├── index.html              # GIS landing page (Leaflet + Cesium)
-├── viewer.html             # Indoor 3D viewer + navigation
-├── app.js                  # Three.js scene, shop data, floor/visibility controls
-├── style.css
-├── js/
-│   ├── map.js              # Leaflet + Cesium logic for index.html
-│   ├── data/               # nodes.js, edges.js, shops.js (routing graph + POIs)
-│   ├── utils/pathFinder.js # A* search (+ step-free mode)
-│   ├── services/           # routing, location, live navigation, GeoJSON loader
-│   └── components/         # route line, user marker, Phase 3 UI, GeoJSON extruder
-└── assets/
-    ├── geojson/mall_units.geojson
-    └── photo-2D/           # floor plans, georeferenced raster, QGIS project, boundary shapefile
+Floor plan images ──► QGIS: georeference (GCPs) ──► floor0_modified.tif
+                              │
+                              ├──► mall_boundary.shp      building outline
+                              └──► mall_units.geojson     110 shop polygons (name, floor, category)
+                                          │
+                  tools/build_mall.py  (Python · shapely)
+                  ├─ WGS 84 → local metres → rotated to the building axis
+                  ├─ clean multipart digitising (detached parts → leasable units)
+                  ├─ walkable space = building − shops, rasterised at 0.5 m per floor
+                  ├─ a door cell for every shop
+                  ├─ 2 escalator cores + 1 elevator placed in the widest corridor
+                  └─ entrances where corridors meet the façade
+                                          │
+                                   data/mall.json (300 KB)
+                                          │
+                  Browser
+                  ├─ A* on the grid (8-connected, wall-avoiding) ≈ 10–30 ms per route
+                  ├─ line-of-sight smoothing → instructions with landmarks
+                  ├─ Dijkstra flood → walking time to every shop (“nearest first”)
+                  └─ MapLibre GL: fill-extrusion floors, route ribbons, animated route
+```
+
+Rebuild the network after editing the QGIS layers:
+
+```bash
+pip install shapely pyshp
+python tools/build_mall.py
 ```
 
 ---
 
-## 🚀 Getting Started
-
-The pages load `fetch()` data, so serve the folder rather than opening the files directly:
+## Run it
 
 ```bash
 git clone https://github.com/hossam43/mall-nav.git
 cd mall-nav
-npx serve .        # or: python -m http.server 8000
+npx serve .            # or: python -m http.server
 ```
 
-Then open `http://localhost:3000` (or `:8000`). `viewer.html` is the indoor 3D twin.
+Open `http://localhost:3000`. Try `?from=entrance-2` to simulate scanning a QR code at the North-East entrance.
 
-> The Cesium globe uses a Cesium ion token set in `js/map.js`. For your own deployment, create a free token at [ion.cesium.com](https://ion.cesium.com/) and replace it.
-
----
-
-## 🧠 Design Notes
-
-- **Corridor-first layout:** graph nodes are placed on corridor centrelines first, and shops are attached with short spur edges. Any shortest path is therefore a walkable path.
-- **Vertical edges carry a penalty** (escalator +12, elevator +18), so the router prefers staying on the same floor unless a floor change is really needed.
-- **Snapping:** raw positions (GPS or manual) are snapped to the nearest node on the active floor before routing.
+| Page | What it is |
+|---|---|
+| `index.html` | **MallNav** — the wayfinding app |
+| `viewer.html` | The original Three.js indoor digital-twin prototype |
+| `gis.html` | Leaflet + CesiumJS overview of the surveyed units on the globe |
 
 ---
 
-## 🗺️ Roadmap
+## Project structure
 
-- [ ] Extrude the QGIS `mall_units.geojson` polygons directly into the 3D viewer (`geoExtruder.js` and `geoLoader.js` already handle the projection)
-- [ ] Build the routing graph from digitised corridor centrelines instead of hand-written nodes
-- [ ] Emergency-exit overlay and live occupancy heatmap
-- [ ] Deep links between a Leaflet unit popup and the same shop in the 3D viewer
+```
+mall-nav/
+├── index.html            # the app
+├── css/app.css
+├── src/
+│   ├── main.js           # UI: search, sheet, steps, QR, share, kiosk mode
+│   ├── map.js            # MapLibre: extruded floors, route ribbons, markers
+│   ├── router.js         # A*, smoothing, instructions, travel times
+│   └── geo.js            # lng/lat ⇄ metres ⇄ grid transform
+├── data/mall.json        # generated routable dataset
+├── tools/build_mall.py   # QGIS layers → data/mall.json
+├── assets/               # QGIS project, georeferenced floor plans, GeoJSON, shapefile
+├── viewer.html, app.js, style.css, js/   # Three.js digital twin (lab)
+└── gis.html, js/map.js                   # Leaflet + Cesium overview
+```
+
+## Tech
+
+QGIS · Python (shapely, pyshp) · MapLibre GL JS · vanilla JavaScript (ES modules) · Three.js · Leaflet · CesiumJS
+
+## Roadmap
+
+- Digitise the remaining ground-floor shops and real escalator/elevator positions
+- Restrooms, ATMs and exits as their own points of interest
+- Opening hours and offers per shop (a JSON the mall can edit)
+- Anonymous search analytics for the operator (“what do visitors look for and not find?”)
 
 ---
 
 ## 👤 Author
 
-**Hossam Ayman**, GIS & front-end developer
+**Hossam Ayman** — GIS & front-end developer
 [Portfolio](https://master--hossam-ayman.netlify.app/) · [GitHub](https://github.com/hossam43)
