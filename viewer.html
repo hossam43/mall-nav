@@ -80,8 +80,8 @@
         <div class="toggle-row">Corridors <div class="toggle-switch on" onclick="MallApp.Visibility.toggle('corridors',this)"></div></div>
         <div class="toggle-row">Grid <div class="toggle-switch" onclick="MallApp.Visibility.toggle('grid',this)"></div></div>
         <div class="toggle-row">Network <div class="toggle-switch on" onclick="MallApp.Visibility.toggle('network',this)"></div></div>
-        <div class="toggle-row">Network <div class="toggle-switch on" onclick="MallApp.Visibility.toggle('network',this)"></div></div>
         <div class="toggle-row">Wireframe <div class="toggle-switch" onclick="MallApp.Visibility.toggle('wireframe',this)"></div></div>
+        <div class="toggle-row" title="Avoid escalators — route via elevators only">Step-free route <div class="toggle-switch" id="toggle-stepfree" onclick="MallApp.toggleStepFree(this)"></div></div>
       </div>
     </div>
 
@@ -96,7 +96,7 @@
     <!-- Search -->
     <div id="search-box">
       <span id="search-icon">🔍</span>
-      <input id="search-input" type="text" placeholder="Search shops, amenities..." autocomplete="off">
+      <input id="search-input" type="text" placeholder="Search shops, amenities…  (press /)" autocomplete="off">
       <div id="search-results"></div>
     </div>
 
@@ -259,7 +259,7 @@
     </div>
 
     <!-- Phase info -->
-    <div id="phase-info">Phase 2 · A* Routing · Indoor GIS</div>
+    <div id="phase-info">A* Routing · Live Navigation · Indoor GIS</div>
 
     <!-- Tooltip -->
     <div id="tooltip">
@@ -339,10 +339,40 @@ MallApp.Search = (() => {
     results.classList.add('visible');
   });
 
+  // Keyboard: ↑/↓ to move, Enter to fly to the shop, Esc to close
+  let cursor = -1;
+  input.addEventListener('keydown', e => {
+    const items = [...results.querySelectorAll('.search-result-item')];
+    if (e.key === 'Escape') { clear(); input.blur(); return; }
+    if (!items.length) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      cursor = (cursor + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      items.forEach((el, i) => el.classList.toggle('active', i === cursor));
+    } else if (e.key === 'Enter') {
+      (items[cursor] || items[0]).click();
+    }
+  });
+  input.addEventListener('input', () => { cursor = -1; });
+  document.addEventListener('keydown', e => {
+    if (e.key === '/' && document.activeElement !== input) { e.preventDefault(); input.focus(); }
+  });
+
   document.addEventListener('click', e => { if (!e.target.closest('#search-box')) results.classList.remove('visible'); });
   function clear() { input.value = ''; results.classList.remove('visible'); }
   return { clear };
 })();
+
+// ── STEP-FREE ROUTING ─────────────────────────────────────────
+MallApp.toggleStepFree = (el) => {
+  const on = !MallGraph.PathFinder.isStepFree();
+  MallGraph.PathFinder.setStepFree(on);
+  el.classList.toggle('on', on);
+  const active = MallApp.RoutingService.getActive();
+  if (active) MallApp.RoutingService.route(active.originId, active.destId);
+};
+document.getElementById('toggle-stepfree')
+  .classList.toggle('on', MallGraph.PathFinder.isStepFree());
 
 // ── BOOT ──────────────────────────────────────────────────────
 (async function boot() {

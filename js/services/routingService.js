@@ -48,9 +48,10 @@ window.MallApp.RoutingService = (() => {
       const dist = Math.round(window.MallGraph.PathFinder.euclidean(from, to));
 
       if (type === 'escalator') {
+        const goingUp = to.floor > from.floor;
         steps.push({
-          icon: '⬆️',
-          text: `Take the escalator to ${_floorName(to.floor)}`,
+          icon: goingUp ? '⬆️' : '⬇️',
+          text: `Take the escalator ${goingUp ? 'up' : 'down'} to ${_floorName(to.floor)}`,
           detail: `At ${from.label}`,
           type: 'vertical',
         });

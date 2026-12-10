@@ -83,9 +83,20 @@ window.MallGraph.PathFinder = (() => {
   // ── A* ──────────────────────────────────────────────────────
   /**
    * findShortestPath(startId, endId)
+   * Honours step-free mode (escalator edges are skipped).
    * Returns { path: [node, ...], totalCost, edgeTypes: [type, ...] }
    * or null if no path exists.
    */
+  // Step-free mode: route only through lifts (no escalators) —
+  // useful for wheelchairs, strollers and luggage trolleys.
+  let stepFree = false;
+  try { stepFree = localStorage.getItem('mallnav.stepFree') === '1'; } catch (_) {}
+
+  function setStepFree(on) {
+    stepFree = !!on;
+    try { localStorage.setItem('mallnav.stepFree', stepFree ? '1' : '0'); } catch (_) {}
+  }
+
   function findShortestPath(startId, endId) {
     const { byId } = window.MallGraph.Nodes;
     const adj = buildAdjacency();
@@ -112,6 +123,7 @@ window.MallGraph.PathFinder = (() => {
       }
 
       for (const { id: neighbor, cost, type } of (adj[current] || [])) {
+        if (stepFree && type === 'escalator') continue;
         const tentative = (gScore[current] || 0) + cost;
         if (tentative < (gScore[neighbor] ?? Infinity)) {
           gScore[neighbor] = tentative;
@@ -141,5 +153,5 @@ window.MallGraph.PathFinder = (() => {
     return { path, totalCost, edgeTypes };
   }
 
-  return { findShortestPath, euclidean };
+  return { findShortestPath, euclidean, setStepFree, isStepFree: () => stepFree };
 })();
