@@ -1,7 +1,7 @@
 // MallNav — app controller
 import { createGeo } from './geo.js';
-import { createRouter } from './router.js';
-import { createMap, GROUPS } from './map.js';
+import { createRouter, MODES } from './router.js';
+import { createMap, GROUPS, CORE_STYLE } from './map.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -23,37 +23,40 @@ const state = {
   dest: null,               // unit
   route: null,
   step: 0,
-  stepFree: params.get('sf') === '1' || localStorage.getItem('mallnav.stepFree') === '1',
+  mode: MODES[params.get('mode')] ? params.get('mode') : (localStorage.getItem('mallnav.mode') in MODES ? localStorage.getItem('mallnav.mode') : 'fastest'),
   group: null,              // active category chip
   query: '',
   pickingStart: false,
-  times: null,              // unit → { seconds, metres }
+  times: null,              // unit → { seconds }
+  modeTimes: null,          // route time per floor-change option
 };
 
 // ── Places ──────────────────────────────────────────────────────────────
+const nodeLL = (n) => data.network.nodes[n].lngLat;
+
 function placeFromId(id) {
   if (!id) return null;
   const e = data.entrances.find((x) => x.id === id);
-  if (e) return { id, kind: 'entrance', name: e.name, floor: 0, cell: e.cell, lngLat: e.lngLat };
+  if (e) return { id, kind: 'entrance', name: e.name, floor: 0, node: e.node, lngLat: nodeLL(e.node) };
   const c = data.connectors.find((x) => x.id === id);
-  if (c) return { id, kind: 'core', name: c.name, floor: 0, cell: c.cell, lngLat: c.lngLat };
+  if (c) return { id, kind: 'core', name: c.name, floor: 0, node: c.landings['0'], lngLat: nodeLL(c.landings['0']) };
   const u = unitsById[id];
-  if (u?.door) return { id, kind: 'unit', name: u.name, floor: u.floor, cell: u.door, lngLat: geo.cellToLngLat(...u.door) };
+  if (u) return { id, kind: 'unit', name: u.name, floor: u.floor, node: u.node, lngLat: nodeLL(u.node) };
   const m = /^(-?[\d.]+),(-?[\d.]+),(\d)$/.exec(id);   // "lng,lat,floor" from a QR sticker
   if (m) return placeFromPoint([+m[1], +m[2]], +m[3]);
   return null;
 }
 
 function placeFromPoint(lngLat, floor) {
-  const cell = geo.snap(String(floor), lngLat);
-  if (!cell) return null;
-  const ll = geo.cellToLngLat(...cell);
-  return { id: `${ll[0].toFixed(6)},${ll[1].toFixed(6)},${floor}`, kind: 'point', name: 'Your position', floor, cell, lngLat: ll };
+  const hit = router.nearestOnFloor(floor, lngLat);
+  if (!hit || hit.d > 12) return null;
+  const ll = geo.toLngLat(...hit.point);
+  return { id: `${ll[0].toFixed(6)},${ll[1].toFixed(6)},${floor}`, kind: 'point', name: 'Your position', floor, node: null, lngLat: ll };
 }
 
 function setOrigin(place, { quiet = false } = {}) {
   state.origin = place;
-  state.times = router.travelTimes(place, { stepFree: state.stepFree });
+  state.times = router.travelTimes(place, state.mode);
   mapView.setHere(place.lngLat, place.floor, place.kind === 'point' ? 'You are here' : `You · ${place.name}`);
   if (!quiet) toast(`Start set: ${place.name}`);
   if (state.dest) computeRoute(); else render();
@@ -62,22 +65,28 @@ function setOrigin(place, { quiet = false } = {}) {
 const timeOf = (u) => state.times?.(u);
 const fmtTime = (s) => (s < 50 ? '<1 min' : `${Math.round(s / 60)} min`);
 const fmtDist = (m) => `${Math.round(m)} m`;
+const destOf = (u) => ({ floor: u.floor, node: u.node, name: u.name, unit: u });
 
 // ── Route ───────────────────────────────────────────────────────────────
 function computeRoute() {
   const u = state.dest;
-  const dest = { floor: u.floor, cell: u.door, name: u.name, unit: u };
-  state.route = router.route(state.origin, dest, { stepFree: state.stepFree });
+  state.route = router.route(state.origin, destOf(u), state.mode);
   state.step = 0;
-  if (!state.route) { toast('No walkable route found'); return; }
+  if (!state.route) { toast('No route found with this option — try another'); render(); return; }
+  // estimates for every option, shown in the mode picker
+  state.modeTimes = Object.fromEntries(Object.keys(MODES).map((m) => [m, router.route(state.origin, destOf(u), m)?.seconds]));
   mapView.showRoute(state.route, [u.id]);
   mapView.setDest(u.center, u.floor);
   highlightFloors();
-  mapView.setFloor(state.origin.floor);
-  setFloorButtons(state.origin.floor);
-  mapView.fitRoute(state.origin.floor);
+  showFloor(state.origin.floor);
+  mapView.fitLeg(state.origin.floor);
   updateUrl();
   render();
+}
+
+function showFloor(f) {
+  if (f !== mapView.floor) mapView.setFloor(f);
+  setFloorButtons(f);
 }
 
 function clearRoute() {
@@ -95,11 +104,10 @@ function goToStep(n) {
   if (!state.route) return;
   state.step = Math.max(0, Math.min(n, state.route.steps.length - 1));
   const s = state.route.steps[state.step];
-  if (s.floor !== mapView.floor) { mapView.setFloor(s.floor); setFloorButtons(s.floor); }
   const prev = state.route.steps[state.step - 1];
-  if (s.start) mapView.fitRoute(s.floor);
-  else if (prev && prev.floor === s.floor && !prev.vertical) mapView.fitPoints([geo.cellToLngLat(...prev.at), geo.cellToLngLat(...s.at)]);
-  else mapView.fitRoute(s.floor);   // first step on a new floor: show that floor's whole leg
+  showFloor(s.floor);
+  if (s.start || s.vertical || !prev || prev.floor !== s.floor) mapView.fitLeg(s.floor);
+  else mapView.fitPoints([prev.at, s.at]);
   render();
 }
 
@@ -107,7 +115,7 @@ function updateUrl() {
   const p = new URLSearchParams();
   if (state.origin) p.set('from', state.origin.id);
   if (state.dest) p.set('to', state.dest.id);
-  if (state.stepFree) p.set('sf', '1');
+  if (state.mode !== 'fastest') p.set('mode', state.mode);
   if (params.get('kiosk')) p.set('kiosk', params.get('kiosk'));
   history.replaceState(null, '', `${location.pathname}?${p}`);
 }
@@ -126,7 +134,7 @@ function itemRow(u) {
     ${icon(u)}
     <span class="item-main"><span class="item-title">${esc(u.name)}</span>
       <span class="item-sub">${esc(u.category)} · ${floorName(u.floor)}</span></span>
-    <span class="item-time">${t ? `${fmtTime(t.seconds)}<br><span style="color:var(--text-3)">${fmtDist(t.metres)}</span>` : ''}</span>
+    <span class="item-time">${t ? fmtTime(t.seconds) : ''}</span>
   </button>`;
 }
 
@@ -180,7 +188,7 @@ function renderPlace() {
       <div class="btn-row"><button class="btn btn-ghost" data-action="back">Back</button>
       ${cs ? `<button class="btn btn-primary" data-unit-go="${cs.id}">Route to Customer Service</button>` : ''}</div>`;
   } else {
-    html += `<p class="muted" style="margin-top:10px">${t ? `<b style="color:var(--teal)">${fmtTime(t.seconds)}</b> walk · ${fmtDist(t.metres)} from ${esc(state.origin.name)}` : ''}</p>
+    html += `<p class="muted" style="margin-top:10px">${t ? `<b style="color:var(--teal)">${fmtTime(t.seconds)}</b> from ${esc(state.origin.name)}` : ''}</p>
       <div class="btn-row"><button class="btn btn-ghost" data-action="back">Back</button>
       <button class="btn btn-primary" data-action="directions">➤ Directions</button></div>
       <button class="btn btn-ghost btn-block" style="margin-top:10px" data-action="start-here">📍 I’m here — start from ${esc(u.name)}</button>`;
@@ -188,16 +196,33 @@ function renderPlace() {
   sheetBody.innerHTML = html;
 }
 
+function legStrip(r) {
+  const parts = [];
+  r.legs.forEach((l, i) => {
+    parts.push(`<button class="leg ${l.floor === mapView.floor ? 'on' : ''}" data-leg-floor="${l.floor}">
+      <b>${floorShort(l.floor)}</b><span>${fmtDist(l.dist)}</span></button>`);
+    const t = r.transfers[i];
+    if (t) parts.push(`<span class="leg-core" title="${esc(t.core.name)}">${CORE_STYLE[t.type].icon}<small>${t.toFloor > t.fromFloor ? '↑' : '↓'}</small></span>`);
+  });
+  return `<div class="legs">${parts.join('')}</div>`;
+}
+
 function renderRoute() {
   const r = state.route;
-  const via = r.core ? ` · via ${r.core.name}` : '';
   const cur = r.steps[state.step];
   const last = state.step === r.steps.length - 1;
-  const html = `<div class="row"><div style="min-width:0;flex:1"><div class="eyebrow" style="margin:0">Directions to</div>
+  const via = r.transfers.length ? ` · ${r.transfers.map((t) => t.core.name).join(' + ')}` : '';
+  const modes = Object.entries(MODES).map(([k, m]) => {
+    const t = state.modeTimes?.[k];
+    return `<button class="mode ${k === state.mode ? 'on' : ''}" data-mode="${k}" ${t == null ? 'disabled' : ''}>
+      <span>${m.icon}</span><b>${m.label}</b><small>${t == null ? '—' : fmtTime(t)}</small></button>`;
+  }).join('');
+  sheetBody.innerHTML = `<div class="row"><div style="min-width:0;flex:1"><div class="eyebrow" style="margin:0">Directions to</div>
       <div class="h1" style="margin-top:2px">${esc(state.dest.name)}</div></div>
       <button class="icon-btn" data-action="share" title="Share route" aria-label="Share route">⤴</button>
       <button class="icon-btn" data-action="end" title="End route" aria-label="End route">✕</button></div>
-    <div class="route-sum"><span class="route-min">${fmtTime(r.seconds)}</span><span class="route-meta">${fmtDist(r.distance)}${esc(via)}</span></div>
+    <div class="route-sum"><span class="route-min">${fmtTime(r.seconds)}</span><span class="route-meta">${fmtDist(r.distance)} walk${esc(via)}</span></div>
+    ${legStrip(r)}
     <div class="now">
       <span class="step-ico">${cur.icon}</span>
       <span><div class="now-count">STEP ${state.step + 1} OF ${r.steps.length} · ${floorName(cur.floor).toUpperCase()}</div>
@@ -207,15 +232,13 @@ function renderRoute() {
       <button class="btn btn-ghost" data-action="prev" ${state.step === 0 ? 'disabled' : ''} aria-label="Previous step">◀</button>
       <button class="btn btn-primary" data-action="next">${last ? '✓ I’m here' : state.step === 0 ? 'Start ▶' : 'Next step ▶'}</button>
     </div>
-    <div class="toggle-row compact"><span>♿ Step-free <span class="muted">(elevators only)</span></span>
-      <button class="switch ${state.stepFree ? 'on' : ''}" data-action="stepfree" role="switch" aria-checked="${state.stepFree}" aria-label="Step-free route"></button></div>
+    ${r.transfers.length || state.origin.floor !== state.dest.floor ? `<div class="section-title">Change floors by</div><div class="modes">${modes}</div>` : ''}
     <div class="section-title">All steps · from ${esc(state.origin.name)}</div>
     <ol class="steps">${r.steps.map((s, k) => `
       <li class="step ${k === state.step ? 'current' : ''} ${k < state.step ? 'done' : ''} ${s.vertical ? 'vertical' : ''}" data-step="${k}">
         <span class="step-ico">${s.icon}</span>
         <span><div class="step-text">${esc(s.text)}</div><div class="step-detail">${esc(s.detail)}${s.vertical ? '' : ` · ${floorShort(s.floor)}`}</div></span>
       </li>`).join('')}</ol>`;
-  sheetBody.innerHTML = html;
 }
 
 function render() {
@@ -232,6 +255,16 @@ sheetBody.addEventListener('click', (e) => {
   if (go) { state.dest = unitsById[go.dataset.unitGo]; mapView.select(state.dest.id); return computeRoute(); }
   const stepEl = e.target.closest('[data-step]');
   if (stepEl) return goToStep(+stepEl.dataset.step);
+  const modeEl = e.target.closest('[data-mode]');
+  if (modeEl) {
+    state.mode = modeEl.dataset.mode;
+    localStorage.setItem('mallnav.mode', state.mode);
+    state.times = router.travelTimes(state.origin, state.mode);
+    toast(`${MODES[state.mode].icon} ${MODES[state.mode].label}${state.mode === 'fastest' ? '' : ' only'}`);
+    return computeRoute();
+  }
+  const legEl = e.target.closest('[data-leg-floor]');
+  if (legEl) { const f = +legEl.dataset.legFloor; showFloor(f); mapView.fitLeg(f); return render(); }
   const action = e.target.closest('[data-action]')?.dataset.action;
   switch (action) {
     case 'change-start': return openStartPicker();
@@ -241,14 +274,13 @@ sheetBody.addEventListener('click', (e) => {
     case 'end': return clearRoute();
     case 'prev': return goToStep(state.step - 1);
     case 'next':
-      if (state.step === state.route.steps.length - 1) { toast(`You’ve arrived at ${state.dest.name} 🎉`); return clearRoute(); }
+      if (state.step === state.route.steps.length - 1) {
+        const here = placeFromId(state.dest.id);
+        toast(`You’ve arrived at ${state.dest.name} 🎉`);
+        clearRoute();
+        return setOrigin(here, { quiet: true });          // next search starts from here
+      }
       return goToStep(state.step + 1);
-    case 'stepfree':
-      state.stepFree = !state.stepFree;
-      localStorage.setItem('mallnav.stepFree', state.stepFree ? '1' : '0');
-      state.times = router.travelTimes(state.origin, { stepFree: state.stepFree });
-      toast(state.stepFree ? 'Step-free: elevators only' : 'Escalators allowed');
-      return computeRoute();
     case 'share': return shareRoute();
   }
 });
@@ -258,11 +290,12 @@ function selectUnit(id, fly = false) {
   if (!u) return;
   if (state.route) mapView.showRoute(null);
   state.route = null;
+  highlightFloors();
   state.dest = u;
   mapView.select(u.id);
   mapView.setDest(u.center, u.floor);
-  if (u.floor !== mapView.floor) { mapView.setFloor(u.floor); setFloorButtons(u.floor); }
-  if (fly) mapView.focus(u.center, 19);
+  showFloor(u.floor);
+  if (fly) mapView.fitPoints([u.center]);
   expandSheet();
   render();
 }
@@ -317,8 +350,8 @@ function highlightFloors() {
 floorSwitch.addEventListener('click', (e) => {
   const b = e.target.closest('[data-floor]');
   if (!b) return;
-  mapView.setFloor(+b.dataset.floor);
-  setFloorButtons(+b.dataset.floor);
+  showFloor(+b.dataset.floor);
+  if (state.route) { mapView.fitLeg(+b.dataset.floor); render(); }
 });
 document.querySelector('.view-switch').addEventListener('click', (e) => {
   const b = e.target.closest('[data-view]');
@@ -326,7 +359,21 @@ document.querySelector('.view-switch').addEventListener('click', (e) => {
   document.querySelectorAll('.view-switch button').forEach((x) => x.classList.toggle('active', x === b));
   mapView.setView(b.dataset.view);
 });
-$('#recenterBtn').addEventListener('click', () => (state.route ? mapView.fitRoute(mapView.floor) : mapView.fitMall()));
+$('#recenterBtn').addEventListener('click', () => (state.route ? mapView.fitLeg(mapView.floor) : mapView.fitMall()));
+$('#networkBtn').addEventListener('click', (e) => {
+  const on = mapView.toggleNetwork();
+  e.currentTarget.classList.toggle('active', on);
+  toast(on ? 'Showing the corridor network of this floor' : 'Network hidden');
+});
+mapView.onFloorRequest((floor) => {
+  showFloor(floor);
+  mapView.fitLeg(floor);
+  if (state.route) {
+    const k = state.route.steps.findIndex((s) => s.floor === floor && (s.vertical || s.start));
+    if (k >= 0) state.step = k;
+    render();
+  }
+});
 
 // ── Map clicks ──────────────────────────────────────────────────────────
 mapView.onUnitClick((id) => {
@@ -337,7 +384,7 @@ mapView.onMapClick((lngLat) => {
   if (!state.pickingStart) return;
   state.pickingStart = false;
   const p = placeFromPoint(lngLat, mapView.floor);
-  if (p) setOrigin(p); else toast('That spot is not walkable — tap a corridor');
+  if (p) setOrigin(p); else toast('Tap inside the mall, near a corridor');
 });
 
 // ── Sheet collapse (mobile) ─────────────────────────────────────────────
@@ -359,7 +406,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.h
 function openStartPicker() {
   const opts = [
     ...data.entrances.map((e) => ({ id: e.id, name: e.name, sub: 'Entrance · Ground floor', ico: '⇲' })),
-    ...data.connectors.map((c) => ({ id: c.id, name: c.name, sub: 'Ground floor', ico: c.type === 'elevator' ? '🛗' : '⇅' })),
+    ...data.connectors.map((c) => ({ id: c.id, name: c.name, sub: 'Ground floor', ico: CORE_STYLE[c.type].icon })),
   ];
   openModal(`<div class="eyebrow">Where are you?</div><div class="h1">Choose your starting point</div>
     <button class="btn btn-primary btn-block" style="margin:16px 0 8px" data-pick="map">👆 Tap my position on the map</button>
@@ -437,9 +484,9 @@ function openAbout() {
     <ul class="pitch">
       <li><b>For shoppers</b> — scan a QR code, search “sushi” or “pharmacy”, follow turn-by-turn steps across floors. Works in the browser, no download.</li>
       <li><b>For mall operators</b> — QR stickers instead of beacons or kiosks, a step-free mode for wheelchairs and strollers, leasable units shown to visitors, and routes that send people past more shop fronts.</li>
-      <li><b>How it works</b> — the floor plans were georeferenced and digitised in QGIS. A Python build step rasterises the walkable corridors to a 0.5 m grid per floor, finds every shop’s door, and places escalators, elevator and entrances. In the browser, A* finds the route in ~20 ms and MapLibre draws it on 3D-extruded floors.</li>
+      <li><b>How it works</b> — floor plans were georeferenced and digitised in QGIS. A Python build step extracts the corridor centre-lines of each floor as a network (junctions + corridors), links every shop door to it, and joins the three floor networks through stairs, escalators and an elevator. In the browser, Dijkstra finds the fastest route on that network in under a millisecond.</li>
     </ul>
-    <p class="muted">${data.units.length} units · ${data.floors.length} floors · ${data.connectors.length} vertical cores · ${data.entrances.length} entrances</p>`);
+    <p class="muted">${data.units.length} units · ${data.floors.length} floor networks · ${data.network.nodes.length} nodes · ${data.network.edges.length} edges · ${data.connectors.length} vertical cores</p>`);
 }
 
 async function shareRoute() {
@@ -478,8 +525,7 @@ if (params.get('kiosk')) {
 $('#mallName').textContent = data.name;
 await mapView.ready;
 const start = placeFromId(params.get('from')) || placeFromId(data.entrances[0].id);
-setFloorButtons(start.floor);
-mapView.setFloor(start.floor);
+showFloor(start.floor);
 setOrigin(start, { quiet: true });
 const to = unitsById[params.get('to')];
 if (to) { state.dest = to; mapView.select(to.id); computeRoute(); }
